@@ -150,7 +150,7 @@ const introFor: Record<ReadSource, string> = {
   website: [
     "You are reading a sewing pattern from its website: the pattern's page, and any size, measurement, or fabric chart documents it links to. Websites vary a lot: read every chart wherever it appears, on the page or in a document.",
     "Read only this pattern. Ignore other patterns, related products, reviews, bundles, classes, and shop or membership offers on the page.",
-    "The page's images aren't included. If a chart is only in an image, leave it out.",
+    "Pictures from the page may come after the documents, such as a product photo gallery. Read the charts in them like any other chart. Ignore pictures that aren't charts, such as garment photos. If a chart is only in a picture that isn't included, leave it out.",
     "If the same pattern is given in English and another language, read the English one.",
   ].join("\n"),
 };
@@ -181,6 +181,11 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source
     "  - nap: if this row's width has a mark such as * or **, write only the short explanation for that one mark, such as \"with nap\" or \"without nap\". Count the marks exactly: *, **, and *** are different marks with different meanings, so match the row's mark to the same number of marks in the legend. Never copy the whole legend. If the row has no mark, use an empty string.",
     "  - Write amount exactly as printed, such as \"2 3/8\" or \"1.6\", and unit as printed, such as \"yd\" or \"m\". Write fabric_width as printed without its marks, such as 45\", 44/45\" (fabric 44 or 45 inches wide), or 115 cm. Use an empty string for an empty cell.",
     "- When the same chart is printed twice, once in inches and yards and once in metric, read only the inches and yards one. Don't add the metric copy.",
+    "- When a chart is printed in more than one language, such as French and English tables in one picture, read only the English one.",
+    "- When a chart is printed in more than one unit system, such as centimeter and inch tables, read only the inches one.",
+    "- Write a decimal comma as printed, such as \"0,85\".",
+    "- A unit in a chart's heading, such as \"(in CM)\", may not be the unit of every amount. Write the unit the amounts are actually in: fabric amounts such as 0,85 or 2.4 are meters or yards, never centimeters, even when the heading says cm. The cm is then the fabric width's unit, such as 140 cm.",
+    "- When sizes are printed in more than one system, such as EUR, US, and UK size rows over one chart, use the first row, the pattern's own sizes, as the size in every entry.",
     "- When a chart is printed again as an example, such as a copy with highlighted cells under \"Choosing a size\", read it only once.",
     "- body_measurement_chart: one entry per size and measurement, such as bust, waist, and hip. Write the measurement name exactly as printed, such as \"Seat\" or \"Hip - 9 in below waist\". Never change it to a similar measurement. Write amount and unit as printed, including a range such as \"84-88\". If the chart gives the unit once, such as \"(cm)\" in a heading, use it for every entry. If the chart gives both inches and centimeters, use inches.",
     "- finished_measurements: the finished garment measurements, one entry per size, view, and measurement, such as finished bust or back length. Write the view label, or an empty string if it applies to all views. Write measurement, amount, and unit as printed. Put these here, not in notes.",
@@ -188,7 +193,7 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source
     "- fabric_recommendations: the suggested fabrics, with the view they're for, or an empty string.",
     "- notions_required: the notions listed, such as \"7 in zipper\", with the view, or an empty string.",
     "",
-    "Put anything else worth keeping, such as the pattern's difficulty, in notes. Leave notes blank otherwise.",
+    "Put anything else worth keeping in notes, such as the pattern's difficulty, the height it's drafted for, or a footnote that explains a measurement, such as \"Length: from centre back neck to centre back hem\". Leave notes blank otherwise.",
   ].join("\n");
 }
 
@@ -321,6 +326,17 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     if (e.fabric_width && unlikelyWidth(e.fabric_width)) oddWidths.add(e.fabric_width.text);
   }
   for (const w of oddWidths) toCheck.push(`Fabric width "${w}" looks unlikely. Check the chart's widths.`);
+
+  // A fabric amount under 10 cm is almost certainly in meters, such as 0,85
+  // under a chart heading that says "(in CM)". Listed once per material.
+  const tinyAmounts = new Map<string, string>();
+  for (const e of charts.yardage_chart) {
+    const small = (e.unit === "cm" && e.amount < 10) || e.unit === "mm";
+    if (small && !tinyAmounts.has(e.material)) tinyAmounts.set(e.material, e.original_text);
+  }
+  for (const [material, text] of tinyAmounts) {
+    toCheck.push(`${material}: "${text}" is very little fabric. The chart's amounts may be in meters; check the unit.`);
+  }
 
   // A view with no yardage was probably missed, such as one printed on a single line.
   if (has.has("views") && has.has("yardage_chart") && charts.yardage_chart.length > 0) {

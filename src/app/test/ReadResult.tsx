@@ -23,6 +23,12 @@ export function ReadResult({ result }: { result: Result }) {
         </Block>
       )}
 
+      {"imagesRead" in proposal && proposal.imagesRead.length > 0 && (
+        <Block title="Chart pictures read">
+          <ul className="list-disc break-all pl-5">{proposal.imagesRead.map((u) => <li key={u}>{u}</li>)}</ul>
+        </Block>
+      )}
+
       {proposal.toCheck.length > 0 && (
         <Block title="Needs checking">
           <ul className="list-disc pl-5">{proposal.toCheck.map((u) => <li key={u}>{u}</li>)}</ul>

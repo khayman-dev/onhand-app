@@ -309,3 +309,28 @@ describe("alternative widths", () => {
     expect(parseFabricWidth("90 to 112 cm")).toEqual({ amount: 90, unit: "cm", text: "90 to 112 cm" });
   });
 });
+
+// A made-up chart laid out like some websites print theirs: a heading that
+// says "(in CM)" over amounts in meters, with decimal commas.
+describe("decimal commas and a heading's unit", () => {
+  const read = (unit: string) =>
+    checkSleeve(
+      {
+        yardage_chart: [
+          { material: "Fabric", size: "36", view: "", fabric_width: "140 cm", nap: "", amount: "0,85", unit },
+          { material: "Fabric", size: "38", view: "", fabric_width: "140 cm", nap: "", amount: "1,25", unit },
+        ],
+      },
+      definitions,
+      lists,
+    );
+
+  it("reads a decimal comma as a decimal point, keeping the text as printed", () => {
+    expect(read("m").charts.yardage_chart[0]).toMatchObject({ amount: 0.85, unit: "m", original_text: "0,85 m", fabric_width: { amount: 140, unit: "cm" } });
+    expect(read("m").toCheck).toEqual([]);
+  });
+
+  it("flags fabric amounts in cm too small to be centimeters, once per material", () => {
+    expect(read("cm").toCheck).toEqual([`Fabric: "0,85 cm" is very little fabric. The chart's amounts may be in meters; check the unit.`]);
+  });
+});

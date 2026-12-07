@@ -179,7 +179,7 @@ The match module has a simple interface, so AI matching can be added beside it l
 | transcribe | Audio recording | Text | OpenAI gpt-4o-mini-transcribe |
 | readPatternSleeve | Up to six photos of the sleeve and/or instructions | Proposed pattern attributes, including whole charts | Claude API |
 | extractAttributes | Transcript and item type | Proposed attribute values and notes | Claude API |
-| readPatternWebsite | A pattern's web address | The same proposal as readPatternSleeve, from the page and its linked size and fabric chart PDFs | Claude API web fetch |
+| readPatternWebsite | A pattern's web address | The same proposal as readPatternSleeve, from the page, its linked size and fabric chart PDFs, and chart pictures on the page. The fetch step lists the pictures' addresses, and the read passes them to the provider by address. | Claude API web fetch |
 | findPatternWebsite | Brand, name, and number read from a photo | A proposed link for the user to confirm | Claude API web search |
 
 - Each function returns proposed values in a fixed format built from `attribute_definitions`. The review screen shows them before anything is saved (CAP-6, VOICE-3).

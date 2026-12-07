@@ -29,6 +29,8 @@ export type WebsiteProposal = SleeveProposal & {
   link: string;
   /** The pages and PDFs that were read. */
   pagesRead: string[];
+  /** The chart pictures from the website that were read, by address. */
+  imagesRead: string[];
 };
 
 /** The most pages and PDFs one read fetches: the pattern's page and a few chart documents. */
@@ -38,6 +40,9 @@ export const maxWebsiteFetches = 5;
 // recommendations, such as Shopify's _pos, _psq, _su_rec, and pr_rec_id.
 // They don't change the page.
 const trackingParameter = /^(utm_.+|_.*|pr_.+|srsltid|gclid|gbraid|wbraid|fbclid|msclkid|mc_cid|mc_eid|igshid|ref|ref_src)$/i;
+
+/** The most chart pictures one read looks at, such as a product photo gallery. */
+export const maxChartImages = 6;
 
 /** The longest address the reading service fetches. */
 export const maxLinkLength = 250;
@@ -73,7 +78,9 @@ export function fetchRequest(link: string): FetchRequest {
       "2. If the page links to the pattern's size chart, body measurements, finished measurements, or fabric requirements as a separate page or PDF, such as \"Size and fabric charts\" or \"View size chart\", fetch those too. When both an imperial and a metric version are offered, fetch only the imperial one.",
       "Fetch each chart document once. If the same file is linked from two addresses, such as a shop's file server and an older website, fetch only one.",
       "Fetch nothing else: no other patterns, shop pages, blogs, reviews, or search results.",
-      "When you're done, answer with the single word: done.",
+      "3. Charts are often only pictures on the page, such as a size chart or fabric requirements picture in the product photo gallery. Don't fetch pictures. Instead, when you're done, list the address of each picture on the pattern's page that shows, or probably shows, one of its charts, one per line, starting with \"IMAGE: \". Copy each address exactly as it's written in the page.",
+      `List pictures named or described as a size chart, measurements, fabric requirements, yardage, or materials, and the product gallery's pictures after the first when you can't tell what they show. Don't list garment photos on a model, logos, icons, or other products' pictures. List at most ${maxChartImages}, the likeliest first.`,
+      "Then end your answer with the word: done.",
     ].join("\n"),
     input: `The pattern's page: ${link}`,
     maxFetches: maxWebsiteFetches,
@@ -97,13 +104,31 @@ export async function readPatternWebsiteWith(
   }
 
   const simple = editableDefinitions(input.definitions).filter((d) => d.key !== "pattern_link");
-  const answer = await readJson({
-    kind: "sleeve",
-    documents: fetched.pages,
-    system: sleevePrompt(simple, input.lists, "website"),
-    input: "Read this pattern. The documents are its web page and any chart documents it links to.",
-    schema: sleeveSchema(simple),
-  });
+  const read = (imageUrls: string[]) =>
+    readJson({
+      kind: "sleeve",
+      documents: fetched.pages,
+      imageUrls,
+      system: sleevePrompt(simple, input.lists, "website"),
+      input: imageUrls.length > 0
+        ? "Read this pattern. The documents are its web page and any chart documents it links to. The pictures are from its page and may show its charts."
+        : "Read this pattern. The documents are its web page and any chart documents it links to.",
+      schema: sleeveSchema(simple),
+    });
+
+  // The provider fetches the pictures. If one can't be fetched the read
+  // fails, so it's read again without pictures.
+  let images = chartImages(fetched.answer, fetched.pages);
+  let picturesFailed = false;
+  let answer: unknown;
+  try {
+    answer = await read(images);
+  } catch (error) {
+    if (images.length === 0 || !(error instanceof AiServiceError) || error.kind !== "unreadable") throw error;
+    images = [];
+    picturesFailed = true;
+    answer = await read(images);
+  }
   const proposal = checkSleeve(answer, input.definitions, input.lists);
 
   const values: ProposedValue[] = proposal.values.filter((v) => v.key !== "pattern_link");
@@ -112,6 +137,7 @@ export async function readPatternWebsiteWith(
 
   // CAP-7: say what's missing, so the user can add photos of the charts instead.
   const toCheck = [...proposal.toCheck];
+  if (picturesFailed) toCheck.push("The chart pictures on the website couldn't be read. Add photos of the charts if any are missing.");
   const has = new Set(input.definitions.map((d) => d.key));
   if (has.has("yardage_chart") && proposal.charts.yardage_chart.length === 0) {
     toCheck.push("No yardage chart was found on the website. Add photos of the chart, or check the pattern's size chart link.");
@@ -122,7 +148,39 @@ export async function readPatternWebsiteWith(
   const chartFailures = fetched.failures.filter((f) => f.url !== null && f.url !== link);
   for (const f of chartFailures) toCheck.push(`A linked page couldn't be read: ${f.url}`);
 
-  return { ...proposal, values, toCheck, link, pagesRead: fetched.pages.map((p) => p.url) };
+  return { ...proposal, values, toCheck, link, pagesRead: fetched.pages.map((p) => p.url), imagesRead: images };
+}
+
+/**
+ * The chart picture addresses the fetch step listed, as full addresses.
+ * Only addresses written in a fetched page are kept, so an address that
+ * was made up or misread isn't sent. Relative addresses, such as
+ * "//shop.example.com/chart.png", are read against their page's address.
+ */
+export function chartImages(answer: string, pages: FetchedPage[]): string[] {
+  const found: string[] = [];
+  for (const line of answer.split("\n")) {
+    const m = /^\s*[-*]?\s*IMAGE:\s*(\S+)\s*$/i.exec(line);
+    if (!m) continue;
+    const listed = m[1].replace(/^[<(]|[>)]$/g, "");
+    const page = pages.find((p) => p.kind === "text" && writtenIn(listed, p.data));
+    if (!page) continue;
+    let url: URL;
+    try {
+      url = new URL(listed, page.url);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+    if (!found.includes(url.toString())) found.push(url.toString());
+    if (found.length === maxChartImages) break;
+  }
+  return found;
+}
+
+/** Pages write "&" in an address as "&amp;" in their source, so both count. */
+function writtenIn(address: string, text: string): boolean {
+  return text.includes(address) || text.includes(address.replaceAll("&", "&amp;")) || text.includes(address.replaceAll("&amp;", "&"));
 }
 
 /**

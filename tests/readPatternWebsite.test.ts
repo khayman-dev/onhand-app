@@ -3,7 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { AttributeDefinition, Lists } from "@/core/attributes/types";
 import { collectFetches, type FetchRequest, type FetchResult, type JsonRequest } from "@/core/ai/claude";
 import { AiServiceError } from "@/core/ai/errors";
-import { cleanPatternLink, readPatternWebsiteWith, withoutCopies } from "@/core/ai/readPatternWebsite";
+import { chartImages, cleanPatternLink, maxChartImages, readPatternWebsiteWith, withoutCopies } from "@/core/ai/readPatternWebsite";
 import { sleevePrompt } from "@/core/ai/readPatternSleeve";
 
 // Sample data only (OSS-3). example.com addresses, made-up patterns.
@@ -40,14 +40,16 @@ const answer = {
   body_measurement_chart: [{ size: "8", measurement: "Bust", amount: "34", unit: "in" }],
 };
 
-function fakes(result: FetchResult, reply: unknown = answer) {
-  const sent: { fetch?: FetchRequest; read?: JsonRequest } = {};
-  const fetchPages = async (r: FetchRequest) => {
+function fakes(fetched: Omit<FetchResult, "answer"> & { answer?: string }, reply: unknown = answer, failWithImages = false) {
+  const sent: { fetch?: FetchRequest; read?: JsonRequest; reads: JsonRequest[] } = { reads: [] };
+  const fetchPages = async (r: FetchRequest): Promise<FetchResult> => {
     sent.fetch = r;
-    return result;
+    return { answer: "done", ...fetched };
   };
   const readJson = async (r: JsonRequest) => {
     sent.read = r;
+    sent.reads.push(r);
+    if (failWithImages && (r.imageUrls ?? []).length > 0) throw new AiServiceError("unreadable", "A picture couldn't be fetched.");
     return reply;
   };
   return { sent, fetchPages, readJson };
@@ -148,7 +150,80 @@ describe("readPatternWebsiteWith (CAP-5)", () => {
   });
 });
 
+// A made-up product page with a photo gallery. The second and third pictures are charts.
+const gallery = {
+  ...page,
+  data: [
+    "Sample Blouse",
+    "![Sample Blouse on a model](//patterns.example.com/cdn/shop/files/blouse-model.jpg?v=1)",
+    "![Size chart](//patterns.example.com/cdn/shop/files/blouse-sizes.png?v=2&width=1200)",
+    "![](https://cdn.example.com/files/blouse-fabric.png)",
+  ].join("\n"),
+};
+
+describe("chart pictures", () => {
+  it("lists the fetch step's chart picture addresses that are written in the page, as full addresses", () => {
+    const listed = [
+      "IMAGE: //patterns.example.com/cdn/shop/files/blouse-sizes.png?v=2&width=1200",
+      "- IMAGE: https://cdn.example.com/files/blouse-fabric.png",
+      "IMAGE: https://cdn.example.com/files/made-up.png",
+      "IMAGE: https://cdn.example.com/files/blouse-fabric.png",
+      "done",
+    ].join("\n");
+    expect(chartImages(listed, [gallery])).toEqual([
+      "https://patterns.example.com/cdn/shop/files/blouse-sizes.png?v=2&width=1200",
+      "https://cdn.example.com/files/blouse-fabric.png",
+    ]);
+  });
+
+  it("keeps an address the page writes with &amp;", () => {
+    const html = { ...page, data: '<img src="https://cdn.example.com/chart.png?v=1&amp;width=800">' };
+    expect(chartImages("IMAGE: https://cdn.example.com/chart.png?v=1&width=800", [html])).toEqual([
+      "https://cdn.example.com/chart.png?v=1&width=800",
+    ]);
+  });
+
+  it(`looks at no more than ${maxChartImages} pictures`, () => {
+    const many = Array.from({ length: 10 }, (_, i) => `https://cdn.example.com/p${i}.png`);
+    const listed = many.map((u) => `IMAGE: ${u}`).join("\n");
+    expect(chartImages(listed, [{ ...page, data: many.join(" ") }])).toHaveLength(maxChartImages);
+  });
+
+  it("asks the fetch step to list chart pictures, and passes them to the read by address", async () => {
+    const { sent, fetchPages, readJson } = fakes({
+      pages: [gallery],
+      failures: [],
+      answer: "IMAGE: https://cdn.example.com/files/blouse-fabric.png\ndone",
+    });
+    const result = await readPatternWebsiteWith(fetchPages, readJson, { url: page.url, definitions, lists });
+    expect(sent.fetch?.system).toContain("IMAGE: ");
+    expect(sent.read?.imageUrls).toEqual(["https://cdn.example.com/files/blouse-fabric.png"]);
+    expect(sent.read?.input).toContain("pictures");
+    expect(result.imagesRead).toEqual(["https://cdn.example.com/files/blouse-fabric.png"]);
+  });
+
+  it("reads again without pictures when a picture can't be fetched, and says so", async () => {
+    const { sent, fetchPages, readJson } = fakes(
+      { pages: [gallery], failures: [], answer: "IMAGE: https://cdn.example.com/files/blouse-fabric.png" },
+      answer,
+      true,
+    );
+    const result = await readPatternWebsiteWith(fetchPages, readJson, { url: page.url, definitions, lists });
+    expect(sent.reads.map((r) => r.imageUrls)).toEqual([["https://cdn.example.com/files/blouse-fabric.png"], []]);
+    expect(result.imagesRead).toEqual([]);
+    expect(result.toCheck).toContain("The chart pictures on the website couldn't be read. Add photos of the charts if any are missing.");
+  });
+});
+
 describe("the read's instructions", () => {
+  it("read pictures from the website, English only, and the unit amounts are really in", () => {
+    const prompt = sleevePrompt([], lists, "website");
+    expect(prompt).toContain("Read the charts in them");
+    expect(prompt).toContain("read only the English one");
+    expect(prompt).toContain("never centimeters");
+    expect(prompt).toContain("the pattern's own sizes");
+  });
+
   it("keep the photo instructions for photos", () => {
     expect(sleevePrompt([], lists)).toContain("from photos");
     expect(sleevePrompt([], lists)).not.toContain("from its website");
@@ -166,7 +241,7 @@ describe("collectFetches", () => {
       { type: "web_fetch_tool_result", tool_use_id: "t3", content: { type: "web_fetch_tool_result_error", error_code: "url_not_accessible" } },
       { type: "text", text: "done", citations: null },
     ] as unknown as Anthropic.Beta.BetaContentBlock[];
-    const result: FetchResult = { pages: [], failures: [] };
+    const result: FetchResult = { pages: [], failures: [], answer: "" };
     collectFetches(content, new Map(), result);
     expect(result.pages).toEqual([page, chart]);
     expect(result.failures).toEqual([{ url: "https://patterns.example.com/blocked", code: "url_not_accessible" }]);
