@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { aiModels, extractionEffort, sleeveEffort } from "./models";
+import { aiModels, extractionEffort, fetchEffort, sleeveEffort } from "./models";
 import { AiServiceError, assertServer, requireKey } from "./errors";
 
 /**
@@ -23,6 +23,8 @@ export type JsonRequest = {
   schema: Record<string, unknown>;
   /** Photos to read, such as a pattern sleeve's front and back, as JPEG bytes. */
   images?: Uint8Array[];
+  /** Pages fetched from a pattern's website, read like photos (CAP-5). */
+  documents?: FetchedPage[];
   /** "sleeve" thinks harder and allows a longer answer, for whole charts. */
   kind?: "text" | "sleeve";
 };
@@ -31,6 +33,7 @@ export type JsonRequest = {
 export async function jsonFromClaude(request: JsonRequest): Promise<unknown> {
   const sleeve = request.kind === "sleeve";
   const content: Anthropic.Beta.BetaContentBlockParam[] = [
+    ...(request.documents ?? []).map(documentBlock),
     ...(request.images ?? []).map(
       (bytes): Anthropic.Beta.BetaImageBlockParam => ({
         type: "image",
@@ -71,6 +74,106 @@ export async function jsonFromClaude(request: JsonRequest): Promise<unknown> {
   } catch (error) {
     throw new AiServiceError("unreadable", "The description couldn't be read (bad answer).", { cause: error });
   }
+}
+
+/** A page or PDF fetched from a website, as the reading service returned it. */
+export type FetchedPage = {
+  url: string;
+  title: string | null;
+  /** Text for a web page, base64 for a PDF. */
+  kind: "text" | "pdf";
+  data: string;
+};
+
+export type FetchRequest = {
+  /** Instructions for what to fetch. */
+  system: string;
+  /** The request, including the address to start from. Only addresses here, or in fetched pages, can be fetched. */
+  input: string;
+  /** The most pages and PDFs one read fetches. */
+  maxFetches: number;
+};
+
+export type FetchResult = {
+  pages: FetchedPage[];
+  /** Fetches that failed, such as a page the site wouldn't serve. */
+  failures: { url: string | null; code: string }[];
+};
+
+/**
+ * Fetches web pages and PDFs with the Claude API's web fetch tool, on the
+ * provider's side: the app's server doesn't fetch pages (decision 0018).
+ * Returns what was fetched, for a read with jsonFromClaude.
+ */
+export async function fetchPagesWithClaude(request: FetchRequest): Promise<FetchResult> {
+  const tool: Anthropic.Beta.BetaWebFetchTool20260318 = {
+    type: "web_fetch_20260318",
+    name: "web_fetch",
+    max_uses: request.maxFetches,
+    // Results come back as blocks here, not only inside the tool's own filtering code.
+    allowed_callers: ["direct"],
+  };
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: request.input }];
+  const result: FetchResult = { pages: [], failures: [] };
+  const urls = new Map<string, string | null>();
+
+  // A long turn can pause; send it back to continue, a few times at most.
+  for (let turn = 0; turn < 4; turn++) {
+    let response: Anthropic.Beta.BetaMessage;
+    try {
+      response = await getClient()
+        .beta.messages.stream({
+          model: aiModels.extraction,
+          max_tokens: 16000,
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          output_config: { effort: fetchEffort },
+          system: request.system,
+          tools: [tool],
+          messages,
+        })
+        .finalMessage();
+    } catch (error) {
+      throw toAiError(error);
+    }
+    collectFetches(response.content, urls, result);
+    if (response.stop_reason !== "pause_turn") break;
+    messages.push({ role: "assistant", content: response.content });
+  }
+  return result;
+}
+
+/** Adds the fetched pages and failed fetches in a response to the result. */
+export function collectFetches(
+  content: Anthropic.Beta.BetaContentBlock[],
+  urls: Map<string, string | null>,
+  result: FetchResult,
+): void {
+  for (const block of content) {
+    if (block.type === "server_tool_use" && block.name === "web_fetch") {
+      const input = block.input as { url?: unknown };
+      urls.set(block.id, typeof input.url === "string" ? input.url : null);
+    }
+    if (block.type !== "web_fetch_tool_result") continue;
+    const fetched = block.content;
+    if (fetched.type === "web_fetch_tool_result_error") {
+      result.failures.push({ url: urls.get(block.tool_use_id) ?? null, code: fetched.error_code });
+      continue;
+    }
+    const source = fetched.content.source;
+    result.pages.push({
+      url: fetched.url,
+      title: fetched.content.title,
+      kind: source.type === "base64" ? "pdf" : "text",
+      data: source.data,
+    });
+  }
+}
+
+function documentBlock(page: FetchedPage): Anthropic.Beta.BetaRequestDocumentBlock {
+  return page.kind === "pdf"
+    ? { type: "document", title: page.url, source: { type: "base64", media_type: "application/pdf", data: page.data } }
+    : { type: "document", title: page.url, source: { type: "text", media_type: "text/plain", data: page.data } };
 }
 
 function toAiError(error: unknown): AiServiceError {

@@ -141,14 +141,27 @@ export function sleeveSchema(simple: AttributeDefinition[]): Record<string, unkn
   };
 }
 
-export function sleevePrompt(simple: AttributeDefinition[], lists: Lists): string {
+/** What the read is given: photos, or pages and PDFs from the pattern's website. */
+export type ReadSource = "photos" | "website";
+
+const introFor: Record<ReadSource, string> = {
+  photos:
+    "You are reading a sewing pattern from photos. They may show the pattern's sleeve (front and back), its instruction pages, or both, in any order. Patterns vary a lot: read every chart wherever it appears.",
+  website: [
+    "You are reading a sewing pattern from its website: the pattern's page, and any size, measurement, or fabric chart documents it links to. Websites vary a lot: read every chart wherever it appears, on the page or in a document.",
+    "Read only this pattern. Ignore other patterns, related products, reviews, bundles, classes, and shop or membership offers on the page.",
+    "The page's images aren't included. If a chart is only in an image, leave it out.",
+  ].join("\n"),
+};
+
+export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source: ReadSource = "photos"): string {
   const options = (listKey: string | null) =>
     (lists[listKey ?? ""] ?? []).map((v) => `${v.value} (${v.label})`).join(", ");
   const lines = simple.map((d) =>
     d.dataType === "list" ? `- ${d.key} (${d.label}): one of ${options(d.listKey)}` : `- ${d.key} (${d.label})`,
   );
   return [
-    "You are reading a sewing pattern from photos. They may show the pattern's sleeve (front and back), its instruction pages, or both, in any order. Patterns vary a lot: read every chart wherever it appears.",
+    introFor[source],
     "Copy what is printed. Don't guess, convert, or fill in anything that isn't printed. Leave out anything you can't read clearly.",
     "",
     "Short details (the values list), using only these keys:",

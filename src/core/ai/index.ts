@@ -4,13 +4,14 @@
  * the API keys never reach the browser.
  *
  * Every result is a proposal for the review screen. Nothing is saved here
- * (CAP-6, VOICE-3). Only item audio and transcripts are sent, never people or
- * body measurements (DATA-3).
+ * (CAP-6, VOICE-3). Only item photos, audio, transcripts, and pattern web
+ * addresses are sent, never people or body measurements (DATA-3).
  */
-import { jsonFromClaude } from "./claude";
+import { fetchPagesWithClaude, jsonFromClaude } from "./claude";
 import { transcribeWithOpenAI } from "./openai";
 import { extractAttributesWith, type AttributeProposal, type ExtractInput } from "./extractAttributes";
 import { readPatternSleeveWith, type SleeveInput, type SleeveProposal } from "./readPatternSleeve";
+import { readPatternWebsiteWith, type WebsiteInput, type WebsiteProposal } from "./readPatternWebsite";
 
 export { AiServiceError, type AiErrorKind } from "./errors";
 export {
@@ -24,6 +25,7 @@ export {
   type AiJobState,
 } from "./usage";
 export type { AttributeProposal, ExtractInput, ProposedValue } from "./extractAttributes";
+export type { WebsiteInput, WebsiteProposal } from "./readPatternWebsite";
 export type { BodyMeasurementEntry, SleeveCharts, SleeveInput, SleeveProposal, YardageEntry } from "./readPatternSleeve";
 
 /** Turns a spoken description into text (VOICE-2). */
@@ -39,4 +41,9 @@ export function extractAttributes(input: ExtractInput): Promise<AttributeProposa
 /** Proposes a pattern's details, including whole charts, from photos of its sleeve (CAP-4). */
 export function readPatternSleeve(input: SleeveInput): Promise<SleeveProposal> {
   return readPatternSleeveWith(jsonFromClaude, input);
+}
+
+/** Proposes a pattern's details, including whole charts, from its website and linked chart PDFs (CAP-5). */
+export function readPatternWebsite(input: WebsiteInput): Promise<WebsiteProposal> {
+  return readPatternWebsiteWith(fetchPagesWithClaude, jsonFromClaude, input);
 }

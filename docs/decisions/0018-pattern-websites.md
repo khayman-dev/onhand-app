@@ -36,6 +36,6 @@ The products the product owner uses most: Seamwork, Sew Over It, Helen's Closet,
 ## Consequences
 
 - Adds per-read costs: tokens for the page and PDF, plus a small fee per web search (architecture Section 10).
-- Whether web fetch and structured output work in one call is checked in the first pull request. If not, the read takes two calls: fetch, then read the fetched content with the existing JSON schema.
+- The read takes two calls: web fetch first, then the fetched page and PDFs are read with the existing JSON schema. The docs don't say web fetch and structured output work together in one call, and web search citations are known to conflict with structured output (2026-12-07).
 - Overlapping size ranges get a size range label on chart entries, only when a chart has two ranges (product owner, 2026-12-07). It applies to sleeve photos too.
 - Sites that can't be read are listed in architecture Section 15 as they're found.
