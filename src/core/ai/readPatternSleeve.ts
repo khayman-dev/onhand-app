@@ -160,6 +160,8 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists): strin
     "- yardage_chart: one entry per material, view, fabric width, and size.",
     "  - How these charts are laid out: the sizes run across the top. Under each view there is one row of amounts per fabric width, and the width is printed once at the start of its row, such as 45\" or 60\". Every amount in that row belongs to that width. A view usually has two or more rows, one per width, so most sizes have two or more amounts. Give each its own entry with its row's width. Never leave fabric_width empty when the row starts with a width.",
     "  - If a later view's rows have no width printed, they use the widths of the rows above, in the same order.",
+    "  - Some amounts are printed on one line instead of in the size columns, with one amount for every size, such as \"E 7/8 yd. of 45\" or 60\"\" or \"Interfacing 3/8 yd. of 20\" to 25\" lightweight fusible\". Read these too. Give one entry per size, each with the same amount, and write fabric_width as printed, such as 45\" or 60\" or 20\" to 25\". Use the line's label for view or material: \"E\" is a view, and \"Interfacing\" is a material, for the view it's printed under.",
+    "  - Every view in the views list usually has an amount. Check the whole chart, including single lines between and under the rows, before leaving a view out.",
     "  - material: what the rows are for, as printed in the chart's headings, such as \"Fabric\", \"Contrast\", \"Lining\", or \"Fusible interfacing\". Use \"Fabric\" for the main fabric.",
     "  - view: only the view's label, such as \"A\" or \"A, B\". Never put the material in view. Use an empty string if the chart has no views.",
     "  - nap: if this row's width has a mark such as * or **, write only the short explanation for that one mark, such as \"with nap\" or \"without nap\". Count the marks exactly: *, **, and *** are different marks with different meanings, so match the row's mark to the same number of marks in the legend. Never copy the whole legend. If the row has no mark, use an empty string.",
@@ -214,25 +216,45 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     return null;
   };
 
+  // An amount printed once for every size, such as "E 7/8 yd. of 45\" or 60\"",
+  // may come back with no size. It applies to every size in the chart.
+  const chartSizes: string[] = [];
+  for (const key of ["yardage_chart", "body_measurement_chart"]) {
+    for (const r of rows(key)) {
+      const size = str(r.size);
+      if (size && !chartSizes.includes(size)) chartSizes.push(size);
+    }
+  }
+  if (chartSizes.length === 0) {
+    const sizes = short.values.find((v) => v.key === "sizes")?.value;
+    if (Array.isArray(sizes)) chartSizes.push(...sizes.filter((v): v is string => typeof v === "string"));
+  }
+
   const yardage: YardageEntry[] = [];
   for (const r of rows("yardage_chart")) {
     const size = str(r.size);
     const view = orNull(str(r.view));
     const material = str(r.material) || "Fabric";
-    const where = `${material}, size ${size}${view ? `, view ${view}` : ""}`;
+    const where = `${material}${size ? `, size ${size}` : ""}${view ? `, view ${view}` : ""}`;
     const m = amountOf(str(r.amount), str(r.unit), where);
-    if (!size || !m) continue;
-    const width = parseFabricWidth(str(r.fabric_width));
-    yardage.push({
-      size,
-      view,
-      material,
-      nap: orNull(str(r.nap)),
-      fabric_width: width,
-      amount: m.amount,
-      unit: m.unit,
-      original_text: m.text,
-    });
+    if (!m) continue;
+    const sizes = size ? [size] : chartSizes;
+    // "45\" or 60\"" means either width takes the same amount: one entry for each.
+    const widths = alternativeWidths(str(r.fabric_width)).map(parseFabricWidth);
+    for (const s of sizes) {
+      for (const width of widths.length > 0 ? widths : [null]) {
+        yardage.push({
+          size: s,
+          view,
+          material,
+          nap: orNull(str(r.nap)),
+          fabric_width: width,
+          amount: m.amount,
+          unit: m.unit,
+          original_text: m.text,
+        });
+      }
+    }
   }
 
   const body: BodyMeasurementEntry[] = [];
@@ -283,6 +305,16 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
   }
   for (const w of oddWidths) toCheck.push(`Fabric width "${w}" looks unlikely. Check the chart's widths.`);
 
+  // A view with no yardage was probably missed, such as one printed on a single line.
+  if (has.has("views") && has.has("yardage_chart") && charts.yardage_chart.length > 0) {
+    const covered = new Set(charts.yardage_chart.flatMap((e) => viewLabels(e.view ?? "")));
+    for (const v of charts.views) {
+      if (v.label && !covered.has(v.label.toUpperCase())) {
+        toCheck.push(`View ${v.label} has no yardage. Check the chart for its amounts.`);
+      }
+    }
+  }
+
   // Two amounts for the same size with no width to tell them apart can't be used.
   const seen = new Map<string, number>();
   for (const e of charts.yardage_chart) {
@@ -297,6 +329,26 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
   }
 
   return { values: short.values, notes: short.notes, charts, toCheck };
+}
+
+/**
+ * Splits a width printed as alternatives with "or", such as 45" or 60"**,
+ * into one width each. A width with no unit, such as the 45 in "45 or 60\"",
+ * takes the unit printed on the last one.
+ */
+export function alternativeWidths(printed: string): string[] {
+  const parts = printed.split(/\s+or\s+/i).map((p) => p.trim()).filter((p) => p !== "");
+  if (parts.length < 2) return parts;
+  const unit = /[\d.]\s*([^\d\s*][^*]*)\**$/.exec(parts[parts.length - 1])?.[1]?.trim() ?? "";
+  return parts.map((p) => (unit && /^[\d.\/\s]+$/.test(p) ? `${p}${unit === '"' ? "" : " "}${unit}` : p));
+}
+
+/** The view labels in a yardage entry's view, such as "B, C" or "B and C". */
+function viewLabels(view: string): string[] {
+  return view
+    .split(/\s*(?:,|&|\band\b)\s*/i)
+    .map((v) => v.trim().toUpperCase())
+    .filter((v) => v !== "");
 }
 
 function measurementListKey(definitions: AttributeDefinition[]): string {

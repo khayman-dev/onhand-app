@@ -193,3 +193,95 @@ describe("fabric widths", () => {
     expect(read.toCheck).toEqual(['Fabric width "3/4"" looks unlikely. Check the chart\'s widths.']);
   });
 });
+
+describe("amounts printed on one line for every size", () => {
+  // Laid out like a real sleeve: views A and B in size columns, with view C
+  // and the interfacing each printed once for every size. Sample data only (OSS-3).
+  const read = checkSleeve(
+    {
+      views: [
+        { label: "A", name: "Top" },
+        { label: "B", name: "Skirt" },
+        { label: "C", name: "Scarf" },
+      ],
+      yardage_chart: [
+        { material: "Fabric", view: "A", fabric_width: '60"**', nap: "with nap", size: "8", amount: "7/8", unit: "yd" },
+        { material: "Fabric", view: "A", fabric_width: '60"**', nap: "with nap", size: "10", amount: "1", unit: "yd" },
+        { material: "Interfacing", view: "A", fabric_width: '20" to 25"', nap: "", size: "", amount: "3/8", unit: "yd" },
+        { material: "Fabric", view: "B", fabric_width: '60"**', nap: "with nap", size: "8", amount: "1 5/8", unit: "yd" },
+        { material: "Fabric", view: "C", fabric_width: '45" or 60"**', nap: "with nap", size: "", amount: "7/8", unit: "yd" },
+      ],
+    },
+    definitions,
+    lists,
+  );
+
+  it("gives the amount to every size in the chart", () => {
+    const interfacing = read.charts.yardage_chart.filter((e) => e.material === "Interfacing");
+    expect(interfacing.map((e) => e.size)).toEqual(["8", "10"]);
+    expect(interfacing[0]).toMatchObject({ view: "A", amount: 0.375, unit: "yd", original_text: "3/8 yd" });
+  });
+
+  it("reads a range of widths as the narrower width, keeping the text", () => {
+    const interfacing = read.charts.yardage_chart.find((e) => e.material === "Interfacing");
+    expect(interfacing?.fabric_width).toEqual({ amount: 20, unit: "in", text: '20" to 25"' });
+  });
+
+  it("gives each width in \"45\" or 60\"\" its own entry with the same amount", () => {
+    const scarf = read.charts.yardage_chart.filter((e) => e.view === "C");
+    expect(scarf.map((e) => [e.size, e.fabric_width?.amount, e.amount, e.nap])).toEqual([
+      ["8", 45, 0.875, "with nap"],
+      ["8", 60, 0.875, "with nap"],
+      ["10", 45, 0.875, "with nap"],
+      ["10", 60, 0.875, "with nap"],
+    ]);
+    expect(read.toCheck).toEqual([]);
+  });
+
+  it("flags a view with no yardage", () => {
+    const missed = checkSleeve(
+      {
+        views: [{ label: "A", name: "Top" }, { label: "B", name: "Top" }, { label: "E", name: "Scarf" }],
+        yardage_chart: [{ material: "Fabric", view: "A, B", fabric_width: '60"', nap: "", size: "8", amount: "1", unit: "yd" }],
+      },
+      definitions,
+      lists,
+    );
+    expect(missed.toCheck).toEqual(["View E has no yardage. Check the chart for its amounts."]);
+  });
+
+  it("uses the pattern's sizes when no row has one", () => {
+    const only = checkSleeve(
+      {
+        values: [{ key: "sizes", text: "8, 10, 12" }],
+        yardage_chart: [{ material: "Fabric", view: "", fabric_width: '45"', nap: "", size: "", amount: "1", unit: "yd" }],
+      },
+      definitions,
+      lists,
+    );
+    expect(only.charts.yardage_chart.map((e) => e.size)).toEqual(["8", "10", "12"]);
+  });
+
+  it("asks the model to read single-line amounts", () => {
+    const prompt = sleevePrompt([], lists);
+    expect(prompt).toContain("Some amounts are printed on one line");
+    expect(prompt).toContain("Give one entry per size, each with the same amount");
+  });
+});
+
+describe("alternative widths", () => {
+  it("splits widths printed with \"or\", sharing the last unit", async () => {
+    const { alternativeWidths } = await import("@/core/ai/readPatternSleeve");
+    expect(alternativeWidths('45" or 60"**')).toEqual(['45"', '60"**']);
+    expect(alternativeWidths('45 or 60"')).toEqual(['45"', '60"']);
+    expect(alternativeWidths("115 or 150 cm")).toEqual(["115 cm", "150 cm"]);
+    expect(alternativeWidths('44/45"')).toEqual(['44/45"']);
+    expect(alternativeWidths("")).toEqual([]);
+  });
+
+  it("reads a width range with or without a unit on both ends", async () => {
+    const { parseFabricWidth } = await import("@/core/ai/readPatternSleeve");
+    expect(parseFabricWidth('20 to 25"')).toEqual({ amount: 20, unit: "in", text: '20 to 25"' });
+    expect(parseFabricWidth("90 to 112 cm")).toEqual({ amount: 90, unit: "cm", text: "90 to 112 cm" });
+  });
+});

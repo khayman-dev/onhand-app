@@ -150,7 +150,8 @@ const likelyWidthInches: [number, number] = [20, 120];
  * Reads a fabric width as printed: 45", 115 cm, or alternative widths such
  * as 44/45" (fabric 44 or 45 inches wide), which isn't a fraction. For
  * alternatives the narrower width is the amount, since it needs the most
- * fabric. The text as printed is kept (UNIT-1).
+ * fabric. A range of widths, such as 20" to 25", is read the same way. The
+ * text as printed is kept (UNIT-1).
  */
 export function parseFabricWidth(printed: string): Measurement | null {
   const text = printed.replace(/[*]+/g, "").trim();
@@ -163,6 +164,17 @@ export function parseFabricWidth(printed: string): Measurement | null {
       unit: unit.ok && unit.value ? unit.value.unit : "in",
       text,
     };
+  }
+  // A range of widths, such as 20" to 25" for interfacing: the narrower width
+  // is the amount, as for alternatives.
+  const range = /^(.+?)\s+to\s+(.+)$/i.exec(text);
+  if (range) {
+    const low = parseFabricWidth(range[1]);
+    const high = parseFabricWidth(range[2]);
+    if (low && high) {
+      const unit = low.unit ?? high.unit;
+      return { amount: Math.min(low.amount, high.amount), unit, text };
+    }
   }
   const single = parseMeasurement(text.replace(/["”″]$/, " in"));
   return single.ok && single.value ? { ...single.value, text } : null;
