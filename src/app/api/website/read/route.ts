@@ -70,11 +70,17 @@ export async function GET(request: Request) {
 }
 
 function failureOf(error: unknown) {
-  return failureIn(
+  const failure = failureIn(
     error,
     "This website couldn't be read. Add the pattern from photos instead, and keep the link.",
     "Website reading isn't set up on this server yet.",
   );
+  // Previews say why, such as "url_not_accessible", for the site test (M3b).
+  const preview = process.env.NEXT_PUBLIC_VERCEL_ENV !== "production";
+  if (preview && failure.kind === "unreadable" && error instanceof Error) {
+    return { ...failure, message: `${failure.message} Preview detail: ${error.message}` };
+  }
+  return failure;
 }
 
 function failed(error: unknown) {

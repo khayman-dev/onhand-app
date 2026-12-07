@@ -34,12 +34,18 @@ export type WebsiteProposal = SleeveProposal & {
 /** The most pages and PDFs one read fetches: the pattern's page and a few chart documents. */
 export const maxWebsiteFetches = 5;
 
-// Parameters added by search engines, ads, and newsletters. They don't change the page.
-const trackingParameter = /^(utm_.+|srsltid|gclid|gbraid|wbraid|fbclid|msclkid|mc_cid|mc_eid|_ga|_gl|igshid|ref|ref_src)$/i;
+// Parameters added by search engines, ads, newsletters, and shop search and
+// recommendations, such as Shopify's _pos, _psq, _su_rec, and pr_rec_id.
+// They don't change the page.
+const trackingParameter = /^(utm_.+|_.*|pr_.+|srsltid|gclid|gbraid|wbraid|fbclid|msclkid|mc_cid|mc_eid|igshid|ref|ref_src)$/i;
+
+/** The longest address the reading service fetches. */
+export const maxLinkLength = 250;
 
 /**
  * The address as it should be saved: http or https only, without tracking
- * parameters or a #fragment. Null if it isn't a web address.
+ * parameters or a #fragment, and without any query at all if it's still
+ * longer than the reading service fetches. Null if it isn't a web address.
  */
 export function cleanPatternLink(text: string): string | null {
   let url: URL;
@@ -54,6 +60,8 @@ export function cleanPatternLink(text: string): string | null {
     if (trackingParameter.test(key)) url.searchParams.delete(key);
   }
   url.hash = "";
+  // Still too long to fetch: the page's own address is almost always enough.
+  if (url.toString().length > maxLinkLength) url.search = "";
   return url.toString();
 }
 
@@ -78,6 +86,7 @@ export async function readPatternWebsiteWith(
 ): Promise<WebsiteProposal> {
   const link = cleanPatternLink(input.url);
   if (!link) throw new AiServiceError("unreadable", "That isn't a web address the app can read.");
+  if (link.length > maxLinkLength) throw new AiServiceError("unreadable", "The web address is too long to read.");
 
   const fetched = await fetchPages(fetchRequest(link));
   if (fetched.pages.length === 0) {

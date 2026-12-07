@@ -60,6 +60,19 @@ describe("cleanPatternLink", () => {
     );
   });
 
+  it("removes shop search and recommendation parameters, such as Shopify's", () => {
+    const shared =
+      "https://patterns.example.com/products/sample-sweater?_pos=1&_psq=Sample&_psid=b75a2781c&_ss=e&_su_rec=" +
+      "x".repeat(600) +
+      "&_su_rec_id=affdc232-1796611958&pr_rec_id=9&pr_seq=uniform";
+    expect(cleanPatternLink(shared)).toBe("https://patterns.example.com/products/sample-sweater");
+  });
+
+  it("drops the whole query when the address is still too long to fetch", () => {
+    const long = `https://patterns.example.com/products/sample-top?variant=7&note=${"y".repeat(300)}`;
+    expect(cleanPatternLink(long)).toBe("https://patterns.example.com/products/sample-top");
+  });
+
   it("adds https to an address typed without it", () => {
     expect(cleanPatternLink("patterns.example.com/sample-top")).toBe("https://patterns.example.com/sample-top");
   });
