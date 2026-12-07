@@ -222,6 +222,8 @@ describe("the read's instructions", () => {
     expect(prompt).toContain("read only the English one");
     expect(prompt).toContain("never centimeters");
     expect(prompt).toContain("the pattern's own sizes");
+    expect(prompt).toContain("down to the bottom of the chart");
+    expect(prompt).toContain("a group of sizes");
   });
 
   it("keep the photo instructions for photos", () => {
