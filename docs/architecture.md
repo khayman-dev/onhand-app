@@ -179,10 +179,13 @@ The match module has a simple interface, so AI matching can be added beside it l
 | transcribe | Audio recording | Text | OpenAI gpt-4o-mini-transcribe |
 | readPatternSleeve | Up to six photos of the sleeve and/or instructions | Proposed pattern attributes, including whole charts | Claude API |
 | extractAttributes | Transcript and item type | Proposed attribute values and notes | Claude API |
+| readPatternWebsite | A pattern's web address | The same proposal as readPatternSleeve, from the page and its linked size and fabric chart PDFs | Claude API web fetch |
+| findPatternWebsite | Brand, name, and number read from a photo | A proposed link for the user to confirm | Claude API web search |
 
 - Each function returns proposed values in a fixed format built from `attribute_definitions`. The review screen shows them before anything is saved (CAP-6, VOICE-3).
 - Pattern charts are spot-checked, not reviewed entry by entry (CAP-6, decision 0014). The app runs consistency checks on each chart, such as amounts that drop as sizes go up. It asks the user to confirm one entry it chose, plus any flagged entries, and saves the chart marked as spot-checked.
 - When a photo read and a voice description disagree, the review screen shows both values (VOICE-7).
+- Websites are read through the Claude API's server-side web fetch and web search tools, not fetched by the app's server (decision 0018). Web fetch reads only an address the user gave or confirmed, and the chart PDFs it links to. A website read uses the same checks and spot check as a sleeve read.
 - Only item photos, audio, and transcripts go to AI providers. The AI layer is in core and has no access to add-on tables, so people and measurements never reach it (DATA-3).
 - Swapping a provider means changing one adapter file. This matters because OpenAI has announced a retirement date for gpt-4o-mini-transcribe.
 
@@ -231,7 +234,7 @@ The match module has a simple interface, so AI matching can be added beside it l
 | Vercel | $0 | Hobby plan covers personal, non-commercial use, which this app stays. |
 | Supabase | $0 while building, then $25 | Free plan pauses after a week without use and has no backups. Supabase sets the plan per organization, not per project, and each extra project in a Pro organization adds about $10. So stash-live gets its own organization on Pro, and stash-dev stays in a free organization. Do this before entering the real stash. |
 | Resend | $0 | Free tier covers sign-in emails for the alpha. |
-| Claude API | About $2 to $15 | Roughly a few cents per sleeve read. Entering the first 200 to 300 patterns costs the most. |
+| Claude API | About $2 to $15 | Roughly a few cents per sleeve or website read, plus about 1 cent per web search to find a pattern's website. Entering the first 200 to 300 patterns costs the most. |
 | OpenAI transcription | Under $1 | About 0.3 cents per minute of audio. |
 | Domain name | $0 for the alpha | Added before the beta. About $1 a month, billed yearly. |
 | **Total** | **About $25 to $40** | Within the $50 budget. |
@@ -250,6 +253,7 @@ Each milestone ends with something usable on the iPhone.
 | M1 Fast capture | Core | Rough records from a photo, item edit, core units parsing, photo grid, keyword search and filters | STASH-1 to 3, STASH-5, CAP-1 to 3, SRCH-1 to 5, MOB-2, UNIT-1 to 3 |
 | M2 Voice entry | Core | Record, transcribe, propose values, review screen | VOICE-1 to 6, VOICE-8, MOB-7, DATA-6 |
 | M3 Pattern reading | Core | Sleeve photo reading, chart spot checks and editing, retaking unreadable photos, voice and photo values that disagree | CAP-4, CAP-6, CAP-7, VOICE-7 |
+| M3b Pattern websites | Core | Read a pattern's website and its linked chart PDFs, find the website from a photo, size range labels on charts | CAP-5, CAP-7, CAP-11 |
 | M4 People and sizes | Add-on | People, dated measurements, size suggestions, conversion module | MEAS-1 to 3, SIZE-1 to 4, MOD-2, MOD-3 |
 | M5 Projects and matching | Add-on | Projects, snapshots, allocated status, match module | PROJ P1 items, INV-6, INV-7, MATCH-1 to 8, UNIT-4, UNIT-5 |
 | M6 Offline and export | Core | Offline search, CSV export with registry export sections, backups confirmed | MOB-5, MOB-6, CSV-5, DATA-1 |
@@ -260,6 +264,8 @@ Each milestone ends with something usable on the iPhone.
 Bulk capture (CAP-8 to CAP-10) moved out of M3 to Later on 2026-11-29, by the product owner (decision 0016).
 
 VOICE-7 (show both values when a spoken description and a photo read disagree) moved from M2 to M3 on 2026-11-29, by the product owner: photo reading arrives in M3, so there is nothing to disagree with before then.
+
+**M3b (added 2026-12-07 by the product owner, decision 0018):** pattern websites come before the rest of M4. The conversion module, the first part of M4, is already done.
 
 **Order (changed 2026-11-29 by the product owner, decision 0017):** M0 to M3 (the alpha), then M8a (the core goes public), then M4 and M5 (the add-on), then M7 (the beta), then M8b (the add-on goes public). M6 and the P2 requirements fit in where they're useful; offline search is wanted before the beta.
 
@@ -352,6 +358,7 @@ Each craft's documents have their own layouts and quirks. Sewing patterns have y
 - What is the product name? Decided 2026-11-29 by the product owner: OnHand (decision 0017). Check USPTO trademarks and domain availability before buying the domain, before the beta.
 - How often does an iPhone home screen app ask again for microphone permission? Test in M2.
 - How accurately does Claude read whole yardage charts from sleeve photos? Test before M3.
+- Which pattern websites can be read through web fetch, and where does each put its charts? Test in M3b on Seamwork, Sew Over It, Helen's Closet, Sew House Seven, Closet Core, and Ose Patterns.
 - What do users see as the label for a collection type? "Craft" may read best for makers.
 - Which open-source license? Decided 2026-11-29: MIT.
 - Does the repo go public after the alpha or after the beta? Decided 2026-11-29: the core after the alpha (M8a), the add-on after the beta (M8b, decision 0017).

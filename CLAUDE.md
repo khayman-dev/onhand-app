@@ -14,18 +14,29 @@ When a request conflicts with these docs, stop and ask. Do not change scope on y
 
 ## Current milestone
 
-**M4 People and sizes (add-on).** Goal: record the people you sew for and their dated body measurements, and get size suggestions for a pattern from its body measurement chart, with the reason for each. Covers MEAS-1 to MEAS-3, SIZE-1 to SIZE-4, MOD-2, MOD-3, and the conversion module (UNIT-4, UNIT-5) (`docs/architecture.md` Sections 4, 5, and 11). All of it is add-on code in `src/modules/projects` and add-on migrations in `supabase/migrations-projects`, reached from core screens only through the extension registry.
+**M3b Pattern websites (core).** Goal: add a pattern from its website, or from a photo that the app uses to find the website, with the same review and spot check as a sleeve photo. Covers CAP-5, CAP-7, and CAP-11 (decision 0018, `docs/architecture.md` Sections 6 and 11). Core code: the AI functions in `src/core/ai/`, the screens in `src/app/capture/`. Added by the product owner on 2026-12-07, before the rest of M4.
 
-- [ ] Conversion module: converts between yd, m, in, cm, mm, oz, and gsm, and applies tolerances from the sewing rule set, never changing saved values (UNIT-4, UNIT-5). Pure TypeScript in `src/modules/projects/rules/`, with the Section 8 examples as tests. In review.
+- [ ] Website read: `readPatternWebsite(url)` reads the page and any linked size and fabric chart PDFs through the Claude API's web fetch tool, into the same proposal as a sleeve read, checked by `checkSleeve`. First check whether web fetch and structured output work in one call. Counts toward the monthly AI limit (BETA-5).
+- [ ] Site test: a test page on previews that reads a pattern link and shows the proposal, like the sleeve test. Try two patterns from each of Seamwork, Sew Over It, Helen's Closet, Sew House Seven, Closet Core, and Ose Patterns, and note in architecture Section 15 where each puts its charts and any that can't be read.
+- [ ] Add from a link: on Add an item, a pattern can start from a pasted link. Review and spot check as for photos. The link is saved as the Pattern link with tracking parameters removed. If the site can't be read, keep the link and continue with photos or by hand (CAP-5, CAP-7).
+- [ ] Size range labels: charts can hold two size ranges that share sizes, such as Seamwork's 00–16 and 12–30 or B-cup and D-cup ranges. Each chart entry keeps its range label, from photos and websites.
+- [ ] Find the website from a photo: after a photo read, `findPatternWebsite` proposes the publisher's page from the brand, name, and number. The user confirms the link, then the app reads it and fills in what the photo didn't have. Values that disagree are shown side by side, as with voice and photo (CAP-11, VOICE-7).
+
+Split each item into small pull requests. Update this checklist as items finish. When M3b is done, go back to M4 below.
+
+**Next: M4 People and sizes (add-on).** Goal: record the people you sew for and their dated body measurements, and get size suggestions for a pattern from its body measurement chart, with the reason for each. Covers MEAS-1 to MEAS-3, SIZE-1 to SIZE-4, MOD-2, MOD-3, and the conversion module (UNIT-4, UNIT-5) (`docs/architecture.md` Sections 4, 5, and 11). All of it is add-on code in `src/modules/projects` and add-on migrations in `supabase/migrations-projects`, reached from core screens only through the extension registry.
+
+- [x] Conversion module: converts between yd, m, in, cm, mm, oz, and gsm, and applies tolerances from the sewing rule set, never changing saved values (UNIT-4, UNIT-5). Pure TypeScript in `src/modules/projects/rules/`, with the Section 8 examples as tests. Done 2026-12-07 (#61).
 - [ ] People and dated measurements: add-on tables with `user_id` and row-level security, and People screens added through the registry. A new measurement adds a record; the latest of each type is current (MEAS-1 to MEAS-3, DATA-4). Never sent to an AI provider (DATA-3).
-- [ ] Size module and suggestions: compare a person's current measurements with a pattern's body measurement chart using the sewing size rules, suggest sizes with the measurements compared, and let the user change the selection (SIZE-1 to SIZE-3). Body measurement names kept as printed, such as "Seat", need a match to a measurement type or a clear message. Charts marked "not checked yet" should say so next to a suggestion.
+- [ ] Size module and suggestions: compare a person's current measurements with a pattern's body measurement chart using the sewing size rules, suggest sizes with the measurements compared, and let the user change the selection (SIZE-1 to SIZE-3). Body measurement names kept as printed, such as "Seat", need a match to a measurement type or a clear message. Charts marked "not checked yet" should say so next to a suggestion. Charts with two size ranges suggest a size in each.
 - [ ] Yardage for the selected sizes and views (SIZE-4).
 - [ ] With the add-on off, everything above is hidden and the core works as before (MOD-2), with a test. The add-on is offered only for collection types with matching and size rules (MOD-3).
 
-Split each item into small pull requests. Update this checklist as items finish. When M4 is done, replace this section with M5 from `docs/architecture.md` Section 11.
+When M4 is done, replace this section with M5 from `docs/architecture.md` Section 11.
 
 Notes:
 
+- Pattern reading reads amounts printed on one line for every size, and flags views with no yardage (2026-12-07, #62).
 - M8a is done (2026-11-29): the core is open source at `khayman-dev/onhand-app` (renamed from `maker-app`), with the MIT license, the README and screenshots, and the build-your-own guide (#58, #59). `main` is protected by a ruleset: pull requests only, no force pushes or deletions. Sign-ups are off in both Supabase projects; accounts are added by hand. The sign-in email says OnHand. Vercel skips builds for docs-only changes (`docs/vercel.md`). Production was redeployed with #59 on 2026-11-30, after Vercel's daily build limit reset, and #60 confirmed the docs-only skip.
 - M3 is done (2026-11-29): sleeve reading, spot-checked and editable charts, retaking unreadable photos, and choosing between photo and voice values (#44 to #57). Bulk capture moved to Later (decision 0016). The sewing reading rules move into their own file in M8b.
 - M2 is done (2026-11-29). Voice entry is live. To test a recording that can't be processed, add `?test-voice-failure` to the Add an item address on a preview. It's always off on the live app.

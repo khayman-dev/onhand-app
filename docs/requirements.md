@@ -21,6 +21,7 @@
 - Moved bulk capture to Later (2026-11-29, product owner, decision 0016): CAP-8, CAP-9, CAP-10, and VOICE-10. Each pattern's charts are spot-checked as it's added, so capturing many sleeves first and checking them all afterwards would undo the time saved. Adding items one at a time is enough for the alpha.
 - Changed the phases (2026-11-29, product owner, decision 0017): the core is released as open source right after the alpha, then the add-on is built and beta tested, then added to the open source release. Decided the license: MIT.
 - Changed CAP-7 (2026-11-29): when pattern photos can't be read, the app asks the user to retake them, with tips. Charts aren't typed in by hand (product owner).
+- Added CAP-11 and moved CAP-5 into the plan before M4 (2026-12-07, product owner, decision 0018): the app reads a pattern's website, including its linked size and fabric chart PDFs, and can propose the website from a photo of the pattern. Many PDF patterns have no sleeve with charts.
 - Changed CAP-6 (2026-11-29): pattern charts are spot-checked, not reviewed entry by entry. The user confirms one entry per chart plus any entries the app flags. Added two Section 8 examples.
 - Changed what a saved item needs (Section 6, 2026-11-29): a name, photo, attribute value, notes, or spoken description text, not only a name or photo, so an item described by voice can be saved without a photo. Items with no name show a title built from their attributes.
 
@@ -354,6 +355,7 @@ Pattern attributes are core. The charts and recommendations are stored with or w
 | CAP-8 | The app shall offer a bulk capture mode. The user selects an item type and takes photos one after another, and the app saves each item as a rough record with no other required steps. | Later |
 | CAP-9 | In bulk capture for patterns, the app shall let the user take the front and back of each sleeve as one item. | Later |
 | CAP-10 | The app shall read bulk-captured sleeve photos in the background and hold the proposed values in a review list. The user can review them later, and the photos stay saved until then. | Later |
+| CAP-11 | From a photo of a pattern, the app shall propose the pattern's website from its brand, name, and number. The user confirms the link before the app reads it, following CAP-5. | P2 |
 
 ### Voice entry
 
@@ -696,7 +698,7 @@ Common fabric widths, for reference:
 | Check an item while shopping | Core | MOB-1, MOB-5, MOB-6, SRCH-4 |
 | Save an item to buy later | Core | WISH-1 to WISH-3 |
 | Clean out older items | Core | SRCH-2, SRCH-5, INV-1 to INV-3 |
-| Add items quickly | Core | CAP-1 to CAP-7, VOICE-1 to VOICE-9, MOB-7. Bulk capture (CAP-8 to CAP-10, VOICE-10) is Later. |
+| Add items quickly | Core | CAP-1 to CAP-7, CAP-11, VOICE-1 to VOICE-9, MOB-7. Bulk capture (CAP-8 to CAP-10, VOICE-10) is Later. |
 | Import a list | Core | CSV-1 to CSV-4 |
 | Test adding items with sewists | Core | BETA-1 to BETA-5 |
 | Run and adapt your own copy | Open source | OSS-1 to OSS-7, ARCH-2, ARCH-3, ARCH-6 |
