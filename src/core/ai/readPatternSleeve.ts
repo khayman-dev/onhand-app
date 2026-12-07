@@ -175,6 +175,7 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source
     "  - How these charts are laid out: the sizes run across the top. Under each view there is one row of amounts per fabric width, and the width is printed once at the start of its row, such as 45\" or 60\". Every amount in that row belongs to that width. A view usually has two or more rows, one per width, so most sizes have two or more amounts. Give each its own entry with its row's width. Never leave fabric_width empty when the row starts with a width.",
     "  - If a later view's rows have no width printed, they use the widths of the rows above, in the same order.",
     "  - Some amounts are printed on one line instead of in the size columns, with one amount for every size, such as \"E 7/8 yd. of 45\" or 60\"\" or \"Interfacing 3/8 yd. of 20\" to 25\" lightweight fusible\". Read these too. Give one entry per size, each with the same amount, and write fabric_width as printed, such as 45\" or 60\" or 20\" to 25\". Use the line's label for view or material: \"E\" is a view, and \"Interfacing\" is a material, for the view it's printed under.",
+    "  - Some charts give one amount for a group of sizes, such as \"00-6\" or \"8-16\". Give one entry per group, with size written as printed, such as \"00-6\".",
     "  - Every view in the views list usually has an amount. Check the whole chart, including single lines between and under the rows, before leaving a view out.",
     "  - material: what the rows are for, as printed in the chart's headings, such as \"Fabric\", \"Contrast\", \"Lining\", or \"Fusible interfacing\". Use \"Fabric\" for the main fabric.",
     "  - view: only the view's label, such as \"A\" or \"A, B\". Never put the material in view. Use an empty string if the chart has no views.",
@@ -238,19 +239,29 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     return null;
   };
 
+  // The pattern's single sizes, in printed order: from the body chart, the
+  // finished measurements, and the sizes value.
+  const sizesValue = short.values.find((v) => v.key === "sizes")?.value;
+  const listedSizes: string[] = [];
+  for (const size of [
+    ...rows("body_measurement_chart").map((r) => str(r.size)),
+    ...rows("finished_measurements").map((r) => str(r.size)),
+    ...(Array.isArray(sizesValue) ? sizesValue.filter((v): v is string => typeof v === "string") : []),
+  ]) {
+    if (size && !listedSizes.includes(size)) listedSizes.push(size);
+  }
+
   // An amount printed once for every size, such as "E 7/8 yd. of 45\" or 60\"",
   // may come back with no size. It applies to every size in the chart.
   const chartSizes: string[] = [];
   for (const key of ["yardage_chart", "body_measurement_chart"]) {
     for (const r of rows(key)) {
-      const size = str(r.size);
-      if (size && !chartSizes.includes(size)) chartSizes.push(size);
+      for (const size of sizesIn(str(r.size), listedSizes)) {
+        if (size && !chartSizes.includes(size)) chartSizes.push(size);
+      }
     }
   }
-  if (chartSizes.length === 0) {
-    const sizes = short.values.find((v) => v.key === "sizes")?.value;
-    if (Array.isArray(sizes)) chartSizes.push(...sizes.filter((v): v is string => typeof v === "string"));
-  }
+  if (chartSizes.length === 0) chartSizes.push(...listedSizes);
 
   const yardage: YardageEntry[] = [];
   for (const r of rows("yardage_chart")) {
@@ -260,7 +271,8 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     const where = `${material}${size ? `, size ${size}` : ""}${view ? `, view ${view}` : ""}`;
     const m = amountOf(str(r.amount), str(r.unit), where);
     if (!m) continue;
-    const sizes = size ? [size] : chartSizes;
+    // A size group, such as "00-6", is one amount for each size in it.
+    const sizes = size ? sizesIn(size, listedSizes) : chartSizes;
     // "45\" or 60\"" means either width takes the same amount: one entry for each.
     const widths = alternativeWidths(str(r.fabric_width)).map(parseFabricWidth);
     for (const s of sizes) {
@@ -375,6 +387,20 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
   }
 
   return { values: short.values, notes: short.notes, charts, toCheck };
+}
+
+/**
+ * The sizes in a size group printed in a chart, such as "00-6" or "8 – 16",
+ * when both ends are sizes the pattern lists: "00-6" is 00, 0, 2, 4, 6.
+ * Anything else is one size, as printed.
+ */
+export function sizesIn(size: string, listedSizes: string[]): string[] {
+  const m = /^(.+?)\s*[-–—]\s*(.+)$/.exec(size);
+  if (!m) return [size];
+  const first = listedSizes.indexOf(m[1].trim());
+  const last = listedSizes.indexOf(m[2].trim());
+  if (first === -1 || last === -1 || last < first) return [size];
+  return listedSizes.slice(first, last + 1);
 }
 
 /**
