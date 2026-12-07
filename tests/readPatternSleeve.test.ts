@@ -190,6 +190,7 @@ describe("readPatternSleeveWith", () => {
     expect(prompt).toContain("Read every row and every column, for every size");
     expect(prompt).toContain("sleeve (front and back), its instruction pages, or both");
     expect(prompt).toContain("Skip size conversion tables");
+    expect(prompt).toContain("printed again as an example");
     expect(prompt).toContain("Never change it to a similar measurement");
     const keys = (sleeveSchema(simple) as { properties: { values: { items: { properties: { key: { enum: string[] } } } } } }).properties.values.items.properties.key.enum;
     expect(keys).toEqual(["brand", "pattern_number", "garment_type", "sizes"]);
