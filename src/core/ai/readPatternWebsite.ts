@@ -69,7 +69,7 @@ export function fetchRequest(link: string): FetchRequest {
   return {
     system: [
       "You fetch a sewing pattern's web page and its chart documents, so another step can read them.",
-      "1. Fetch the address the user gives.",
+      "1. Fetch the address the user gives. If the page is in another language and links to an English version of the same pattern, fetch the English page too.",
       "2. If the page links to the pattern's size chart, body measurements, finished measurements, or fabric requirements as a separate page or PDF, such as \"Size and fabric charts\" or \"View size chart\", fetch those too. When both an imperial and a metric version are offered, fetch only the imperial one.",
       "Fetch each chart document once. If the same file is linked from two addresses, such as a shop's file server and an older website, fetch only one.",
       "Fetch nothing else: no other patterns, shop pages, blogs, reviews, or search results.",

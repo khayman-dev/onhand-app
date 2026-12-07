@@ -91,6 +91,8 @@ describe("readPatternWebsiteWith (CAP-5)", () => {
     await readPatternWebsiteWith(fetchPages, readJson, { url: "https://patterns.example.com/products/sample-top?gclid=1", definitions, lists });
     expect(sent.fetch?.input).toBe("The pattern's page: https://patterns.example.com/products/sample-top");
     expect(sent.fetch?.system).toContain("fetch only the imperial one");
+    expect(sent.fetch?.system).toContain("links to an English version");
+    expect(sent.read?.system).toContain("read the English one");
     expect(sent.read?.documents).toEqual([page, chart]);
     expect(sent.read?.kind).toBe("sleeve");
     expect(sent.read?.system).toContain("from its website");

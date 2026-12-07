@@ -151,6 +151,7 @@ const introFor: Record<ReadSource, string> = {
     "You are reading a sewing pattern from its website: the pattern's page, and any size, measurement, or fabric chart documents it links to. Websites vary a lot: read every chart wherever it appears, on the page or in a document.",
     "Read only this pattern. Ignore other patterns, related products, reviews, bundles, classes, and shop or membership offers on the page.",
     "The page's images aren't included. If a chart is only in an image, leave it out.",
+    "If the same pattern is given in English and another language, read the English one.",
   ].join("\n"),
 };
 
