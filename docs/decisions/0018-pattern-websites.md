@@ -1,6 +1,6 @@
 # 0018. Read pattern websites through the Claude API's web tools
 
-**Status:** Proposed
+**Status:** Accepted (product owner, 2026-12-07)
 **Date:** 2026-12-07
 
 ## Context
@@ -37,5 +37,5 @@ The products the product owner uses most: Seamwork, Sew Over It, Helen's Closet,
 
 - Adds per-read costs: tokens for the page and PDF, plus a small fee per web search (architecture Section 10).
 - Whether web fetch and structured output work in one call is checked in the first pull request. If not, the read takes two calls: fetch, then read the fetched content with the existing JSON schema.
-- Overlapping size ranges need a size range label on chart entries. It applies to sleeve photos too.
+- Overlapping size ranges get a size range label on chart entries, only when a chart has two ranges (product owner, 2026-12-07). It applies to sleeve photos too.
 - Sites that can't be read are listed in architecture Section 15 as they're found.

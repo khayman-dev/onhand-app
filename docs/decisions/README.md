@@ -21,7 +21,7 @@ One short record per major choice. Number them in order. Never edit an accepted 
 | [0015](0015-finished-measurements-and-chart-ranges.md) | Finished garment measurements chart, chart ranges, and printed measurement names | Accepted |
 | [0016](0016-bulk-capture-later.md) | Bulk capture moves to Later | Accepted |
 | [0017](0017-open-source-core-after-alpha.md) | Open-source the core after the alpha, and the add-on after the beta | Accepted |
-| [0018](0018-pattern-websites.md) | Read pattern websites through the Claude API's web tools | Proposed |
+| [0018](0018-pattern-websites.md) | Read pattern websites through the Claude API's web tools | Accepted |
 
 ## Template
 
