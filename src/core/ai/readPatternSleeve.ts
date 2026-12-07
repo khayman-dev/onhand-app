@@ -210,12 +210,14 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     return null;
   };
 
-  // Matched only when the printed name is exactly a list value or label,
-  // ignoring case. "Seat" or "Hip - 9\" below waist" stay as printed.
+  // Matched only when the printed name is exactly a list value, label, or
+  // one of its other names in data, such as "Hips", ignoring case. "Seat"
+  // or "Hip - 9\" below waist" stay as printed.
   const measurementTypes = lists[measurementListKey(definitions)] ?? [];
   const measurementType = (printed: string) => {
     const lower = printed.toLowerCase();
-    return measurementTypes.find((v) => v.value === lower || v.label.toLowerCase() === lower)?.value ?? printed;
+    const names = (v: (typeof measurementTypes)[number]) => [v.value, v.label, ...(v.aliases ?? [])].map((n) => n.toLowerCase());
+    return measurementTypes.find((v) => names(v).includes(lower))?.value ?? printed;
   };
   const unknownNames: string[] = [];
 
