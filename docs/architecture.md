@@ -367,7 +367,7 @@ Each craft's documents have their own layouts and quirks. Sewing patterns have y
   | Helen's Closet | Linked PDF, also linked from an older address. The inch chart is printed again as a "Choosing a size" example. | Works, after reading the PDF once and the example once. Search links from the shop are about 700 characters and are shortened. The Elliot chart prints "36-35" for hips at 4-6, a typo the checks flag. |
   | Sew Over It | Not known yet | Reads, with little detail. To look into. |
   | Sew House Seven | Images on the page | No yardage. Needs chart images. |
-  | Ose Patterns | Images on the French page. English page not checked for charts. | Works from the English pages (`/en`). The French pages read in French. Text isn't translated (product owner, 2026-12-07). |
+  | Ose Patterns | Images on the page, in French and English | Details read from the English pages (`/en`); no charts. Needs chart images. The French pages read in French. Text isn't translated (product owner, 2026-12-07). |
 - What do users see as the label for a collection type? "Craft" may read best for makers.
 - Which open-source license? Decided 2026-11-29: MIT.
 - Does the repo go public after the alpha or after the beta? Decided 2026-11-29: the core after the alpha (M8a), the add-on after the beta (M8b, decision 0017).
