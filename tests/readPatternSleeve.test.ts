@@ -91,6 +91,7 @@ describe("checkSleeve (CAP-4, UNIT-1)", () => {
     expect(result.toCheck).toEqual([
       `Fabric, size 12, view A: "2 3/4? yd" couldn't be read as an amount.`,
       `Body measurement "Back waist length" isn't one the app knows. Check what this pattern means by it.`,
+      "The body measurement chart has no measurements for size 10. Check the chart.",
       "Fabric, size 8, view E: 2 amounts but no fabric width.",
     ]);
   });
@@ -332,5 +333,25 @@ describe("decimal commas and a heading's unit", () => {
 
   it("flags fabric amounts in cm too small to be centimeters, once per material", () => {
     expect(read("cm").toCheck).toEqual([`Fabric: "0,85 cm" is very little fabric. The chart's amounts may be in meters; check the unit.`]);
+  });
+});
+
+describe("sizes missing from one chart", () => {
+  const yardage = (size: string) => ({ material: "Fabric", size, view: "", fabric_width: "140 cm", nap: "", amount: "1,25", unit: "m" });
+  const body = (size: string) => ({ size, measurement: "Hip", amount: "34", unit: "in" });
+
+  it("flags sizes the body chart has but the yardage chart doesn't, such as a missed first column", () => {
+    const read = checkSleeve({ yardage_chart: ["38", "40"].map(yardage), body_measurement_chart: ["36", "38", "40"].map(body) }, definitions, lists);
+    expect(read.toCheck).toEqual(["The yardage chart has no amounts for size 36. Check the chart."]);
+  });
+
+  it("flags sizes the yardage chart has but the body chart doesn't", () => {
+    const read = checkSleeve({ yardage_chart: ["36", "38", "40"].map(yardage), body_measurement_chart: ["38"].map(body) }, definitions, lists);
+    expect(read.toCheck).toEqual(["The body measurement chart has no measurements for sizes 36, 40. Check the chart."]);
+  });
+
+  it("says nothing when the charts cover the same sizes, or one is missing", () => {
+    expect(checkSleeve({ yardage_chart: ["36", "38"].map(yardage), body_measurement_chart: ["38", "36"].map(body) }, definitions, lists).toCheck).toEqual([]);
+    expect(checkSleeve({ yardage_chart: ["36"].map(yardage) }, definitions, lists).toCheck).toEqual([]);
   });
 });

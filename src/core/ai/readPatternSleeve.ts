@@ -169,7 +169,7 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source
     ...lines,
     "For a list detail, use the option code. For sizes, write the sizes printed, separated by commas, such as \"6, 8, 10, 12\".",
     "",
-    "Charts. Read every row and every column, for every size:",
+    "Charts. Read every row and every column, for every size, including the first size column. The charts of one pattern usually cover the same sizes:",
     "- views: each view or version, with its label (such as \"A\") and a short name or description.",
     "- yardage_chart: one entry per material, view, fabric width, and size.",
     "  - How these charts are laid out: the sizes run across the top. Under each view there is one row of amounts per fabric width, and the width is printed once at the start of its row, such as 45\" or 60\". Every amount in that row belongs to that width. A view usually has two or more rows, one per width, so most sizes have two or more amounts. Give each its own entry with its row's width. Never leave fabric_width empty when the row starts with a width.",
@@ -326,6 +326,19 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     if (e.fabric_width && unlikelyWidth(e.fabric_width)) oddWidths.add(e.fabric_width.text);
   }
   for (const w of oddWidths) toCheck.push(`Fabric width "${w}" looks unlikely. Check the chart's widths.`);
+
+  // The yardage and body charts usually cover the same sizes. A size in one
+  // but not the other was probably missed, such as the first column.
+  if (charts.yardage_chart.length > 0 && charts.body_measurement_chart.length > 0) {
+    const yardageSizes = new Set(charts.yardage_chart.map((e) => e.size));
+    const bodySizes = new Set(charts.body_measurement_chart.map((e) => e.size));
+    const missing = (from: Set<string>, other: Set<string>) => [...other].filter((size) => !from.has(size));
+    const sizeList = (sizes: string[]) => `size${sizes.length > 1 ? "s" : ""} ${sizes.join(", ")}`;
+    const noYardage = missing(yardageSizes, bodySizes);
+    const noBody = missing(bodySizes, yardageSizes);
+    if (noYardage.length > 0) toCheck.push(`The yardage chart has no amounts for ${sizeList(noYardage)}. Check the chart.`);
+    if (noBody.length > 0) toCheck.push(`The body measurement chart has no measurements for ${sizeList(noBody)}. Check the chart.`);
+  }
 
   // A fabric amount under 10 cm is almost certainly in meters, such as 0,85
   // under a chart heading that says "(in CM)". Listed once per material.
