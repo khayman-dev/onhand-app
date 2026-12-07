@@ -1,9 +1,8 @@
 import { after, connection } from "next/server";
-import { AiServiceError, getAiJob, readPatternSleeve, saveAiJobFailure, saveAiJobResult, startAiJob, withAiJob } from "@/core/ai";
+import { AiServiceError, readPatternSleeve, saveAiJobFailure, saveAiJobResult, startAiJob, withAiJob } from "@/core/ai";
 import { maxSleevePhotos } from "@/core/ai/readPatternSleeve";
-import { getAttributeDefinitions, getLists } from "@/core/attributes/load";
-import { getItemTypes } from "@/core/capture/itemTypes";
 import { createClient } from "@/lib/supabase/server";
+import { failureOf as failureIn, noStore, patternSetup, problem, readJobState, statusFor } from "../../patternReads";
 
 // Reading whole charts can take a minute or more.
 export const maxDuration = 300;
@@ -44,14 +43,9 @@ export async function POST(request: Request) {
     return problem(400, "bad_request", "Those photos are too large together. Try fewer pages.");
   }
 
-  const pattern = (await getItemTypes(supabase)).find((t) => t.key === "pattern");
-  if (!pattern) return problem(400, "bad_request", "Patterns aren't set up.");
-  const definitions = await getAttributeDefinitions(supabase, pattern.id);
-  const listKeys = new Set(definitions.flatMap((d) => (d.listKey ? [d.listKey] : [])));
-  for (const d of definitions) {
-    if (typeof d.config.measurement_type_list === "string") listKeys.add(d.config.measurement_type_list);
-  }
-  const lists = await getLists(supabase, [...listKeys], pattern.collectionTypeId);
+  const setup = await patternSetup(supabase);
+  if (!setup) return problem(400, "bad_request", "Patterns aren't set up.");
+  const { definitions, lists } = setup;
 
   const bytes = await Promise.all(photos.map(async (p) => new Uint8Array(await p.arrayBuffer())));
 
@@ -95,51 +89,15 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return problem(401, "signed_out", "Sign in again, then try again.");
-  const id = new URL(request.url).searchParams.get("job");
-  if (!id) return problem(400, "bad_request", "No read was named.");
-
-  const state = await getAiJob(supabase, id);
-  switch (state.status) {
-    case "done":
-      return Response.json(state.result, noStore);
-    case "running":
-      return Response.json({ status: "running" }, { status: 202, ...noStore });
-    case "failed":
-      return problem(statusFor(state.failure.kind), state.failure.kind, state.failure.message);
-    default:
-      return problem(404, "missing", "That read can't be found. Try reading again.");
-  }
+  return readJobState(supabase, request);
 }
 
-const noStore = { headers: { "Cache-Control": "no-store" } };
-
-/** A failure in words for the screen, by kind. */
-function failureOf(error: unknown): { kind: string; message: string } {
-  if (error instanceof AiServiceError) {
-    switch (error.kind) {
-      case "unreadable":
-        return { kind: "unreadable", message: "The pattern couldn't be read from these photos." };
-      case "not_configured":
-        return { kind: "not_configured", message: "Photo reading isn't set up on this server yet." };
-      case "limit":
-        return { kind: "limit", message: error.message };
-      default:
-        return { kind: "unavailable", message: "The service is busy or unreachable. Try again in a moment." };
-    }
-  }
-  return { kind: "unavailable", message: "Something went wrong. Try again." };
-}
-
-function statusFor(kind: string): number {
-  return kind === "unreadable" ? 422 : kind === "limit" ? 429 : kind === "not_configured" ? 503 : 503;
+function failureOf(error: unknown) {
+  return failureIn(error, "The pattern couldn't be read from these photos.", "Photo reading isn't set up on this server yet.");
 }
 
 function failed(error: unknown) {
   if (!(error instanceof AiServiceError)) console.error("Sleeve read failed:", error);
   const f = failureOf(error);
   return problem(statusFor(f.kind), f.kind, f.message);
-}
-
-function problem(status: number, kind: string, message: string) {
-  return Response.json({ error: { kind, message } }, { status, headers: { "Cache-Control": "no-store" } });
 }

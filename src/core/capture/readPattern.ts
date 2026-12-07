@@ -1,14 +1,15 @@
 import type { SleeveProposal } from "@/core/ai/readPatternSleeve";
+import type { WebsiteProposal } from "@/core/ai/readPatternWebsite";
 import type { AttributeDefinition, Lists } from "@/core/attributes/types";
 
 /**
- * Starts a pattern read on the server, then checks back until it's done
- * (CAP-4). The read goes on there even if the phone sleeps or drops its
+ * Starts a pattern read on the server, from photos (CAP-4) or a website
+ * (CAP-5), then checks back until it's done. The read goes on there even if the phone sleeps or drops its
  * connection, so waiting here simply keeps asking: a missed check isn't a
  * failure. Runs in the browser.
  */
 
-export type PatternRead = { proposal: SleeveProposal; definitions: AttributeDefinition[]; lists: Lists; seconds: number };
+export type PatternRead = { proposal: SleeveProposal | WebsiteProposal; definitions: AttributeDefinition[]; lists: Lists; seconds: number };
 export type PatternReadFailure = { kind: string; message: string };
 export type PatternReadOutcome = { ok: true; read: PatternRead } | { ok: false; failure: PatternReadFailure };
 
@@ -19,7 +20,12 @@ export type ReadDeps = {
   now?: () => number;
   /** Told the job id as soon as the read starts, so a reloaded page can pick it up. */
   onStarted?: (job: string) => void;
+  /** Where the read runs: photo reads by default, or "/api/website/read". */
+  endpoint?: string;
 };
+
+const sleeveEndpoint = "/api/sleeve/read";
+export const websiteEndpoint = "/api/website/read";
 
 const checkEveryMs = 3000;
 /** Give up waiting after this long. A read normally takes about a minute. */
@@ -29,12 +35,22 @@ const isRead = (data: unknown): data is PatternRead =>
   typeof data === "object" && data !== null && "proposal" in data && "lists" in data;
 
 export async function startPatternRead(photos: Blob[], deps: ReadDeps = {}): Promise<PatternReadOutcome> {
-  const fetcher = deps.fetcher ?? fetch;
   const body = new FormData();
   photos.forEach((p, i) => body.append("photos", p, `page-${i + 1}.jpg`));
+  return start({ method: "POST", body }, { ...deps, endpoint: sleeveEndpoint });
+}
+
+/** Starts reading a pattern from its web address (CAP-5). */
+export async function startWebsiteRead(url: string, deps: ReadDeps = {}): Promise<PatternReadOutcome> {
+  const request = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) };
+  return start(request, { ...deps, endpoint: websiteEndpoint });
+}
+
+async function start(init: RequestInit, deps: ReadDeps & { endpoint: string }): Promise<PatternReadOutcome> {
+  const fetcher = deps.fetcher ?? fetch;
   let response: Response;
   try {
-    response = await fetcher("/api/sleeve/read", { method: "POST", body });
+    response = await fetcher(deps.endpoint, init);
   } catch {
     return { ok: false, failure: { kind: "offline", message: "No connection. Try again when you're back online." } };
   }
@@ -57,7 +73,7 @@ export async function waitForPatternRead(job: string, deps: ReadDeps = {}): Prom
   while (now() - started < giveUpAfterMs) {
     let response: Response;
     try {
-      response = await fetcher(`/api/sleeve/read?job=${encodeURIComponent(job)}`, { cache: "no-store" });
+      response = await fetcher(`${deps.endpoint ?? sleeveEndpoint}?job=${encodeURIComponent(job)}`, { cache: "no-store" });
     } catch {
       // Asleep or offline: the read goes on, so try again shortly.
       await wait(checkEveryMs);

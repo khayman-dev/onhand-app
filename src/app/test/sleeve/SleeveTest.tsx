@@ -1,18 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/Button";
 import { ErrorText } from "@/components/Field";
 import { PhotoTile, RemovePhotoButton } from "@/components/PhotoTile";
-import { PatternCharts } from "@/components/PatternCharts";
-import type { SleeveProposal } from "@/core/ai";
 import { maxSleevePhotos } from "@/core/ai/readPatternSleeve";
-import type { Lists } from "@/core/attributes/types";
 import { preparePhoto } from "@/core/capture/preparePhoto";
 import { startPatternRead, waitForPatternRead, type PatternReadOutcome } from "@/core/capture/readPattern";
 import { keepScreenOn } from "@/core/capture/wakeLock";
-
-type Result = { proposal: SleeveProposal; lists: Lists; seconds: number };
+import { ReadResult, type Result } from "../ReadResult";
 
 // The read in progress, so a page the phone reloaded after sleeping picks it up again.
 const JOB_KEY = "stash-sleeve-test-job";
@@ -126,51 +122,7 @@ export function SleeveTest() {
         )}
         <ErrorText>{message}</ErrorText>
       </section>
-      {result && <SleeveResult result={result} />}
+      {result && <ReadResult result={result} />}
     </div>
-  );
-}
-
-/**
- * Details first, then views, fabric recommendations, and notions, since
- * the fabric advice matters before the amounts, then the charts.
- */
-function SleeveResult({ result }: { result: Result }) {
-  const { proposal, lists } = result;
-  const { charts } = proposal;
-
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <p className="text-small text-subtle">Read in {result.seconds} seconds.</p>
-
-      {proposal.toCheck.length > 0 && (
-        <Block title="Needs checking">
-          <ul className="list-disc pl-5">{proposal.toCheck.map((u) => <li key={u}>{u}</li>)}</ul>
-        </Block>
-      )}
-
-      <Block title="Details">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          {proposal.values.map((v) => (
-            <div key={v.key} className="contents">
-              <dt className="text-muted">{v.label}</dt>
-              <dd>{v.text}</dd>
-            </div>
-          ))}
-        </dl>
-        {proposal.notes && <p className="mt-2">Notes: {proposal.notes}</p>}
-      </Block>
-
-      <PatternCharts charts={charts} lists={lists} />
-    </div>
-  );
-}
-
-function Block({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-2">
-      <h2 className="text-section">{title}</h2>
-      {children}
-    </section>
   );
 }
