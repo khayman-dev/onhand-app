@@ -274,4 +274,14 @@ cross join (values
 where c.key = 'sewing'
 on conflict on constraint list_values_unique do nothing;
 
+-- Other names for measurement types, matched when reading pattern charts
+-- (product owner, 2026-12-07). Back-neck to waist and Back waist length stay
+-- as printed.
+update public.list_values set aliases = array['Hips']
+  where list_key = 'measurement_type' and value = 'hip' and user_id is null;
+update public.list_values set aliases = array['Full bust', 'Full Bust/Chest']
+  where list_key = 'measurement_type' and value = 'bust' and user_id is null;
+update public.list_values set aliases = array['High Bust/Chest']
+  where list_key = 'measurement_type' and value = 'high_bust' and user_id is null;
+
 commit;

@@ -151,6 +151,7 @@ const introFor: Record<ReadSource, string> = {
     "You are reading a sewing pattern from its website: the pattern's page, and any size, measurement, or fabric chart documents it links to. Websites vary a lot: read every chart wherever it appears, on the page or in a document.",
     "Read only this pattern. Ignore other patterns, related products, reviews, bundles, classes, and shop or membership offers on the page.",
     "The page's images aren't included. If a chart is only in an image, leave it out.",
+    "If the same pattern is given in English and another language, read the English one.",
   ].join("\n"),
 };
 
@@ -180,6 +181,7 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source
     "  - nap: if this row's width has a mark such as * or **, write only the short explanation for that one mark, such as \"with nap\" or \"without nap\". Count the marks exactly: *, **, and *** are different marks with different meanings, so match the row's mark to the same number of marks in the legend. Never copy the whole legend. If the row has no mark, use an empty string.",
     "  - Write amount exactly as printed, such as \"2 3/8\" or \"1.6\", and unit as printed, such as \"yd\" or \"m\". Write fabric_width as printed without its marks, such as 45\", 44/45\" (fabric 44 or 45 inches wide), or 115 cm. Use an empty string for an empty cell.",
     "- When the same chart is printed twice, once in inches and yards and once in metric, read only the inches and yards one. Don't add the metric copy.",
+    "- When a chart is printed again as an example, such as a copy with highlighted cells under \"Choosing a size\", read it only once.",
     "- body_measurement_chart: one entry per size and measurement, such as bust, waist, and hip. Write the measurement name exactly as printed, such as \"Seat\" or \"Hip - 9 in below waist\". Never change it to a similar measurement. Write amount and unit as printed, including a range such as \"84-88\". If the chart gives the unit once, such as \"(cm)\" in a heading, use it for every entry. If the chart gives both inches and centimeters, use inches.",
     "- finished_measurements: the finished garment measurements, one entry per size, view, and measurement, such as finished bust or back length. Write the view label, or an empty string if it applies to all views. Write measurement, amount, and unit as printed. Put these here, not in notes.",
     "- Skip size conversion tables, such as EUR, UK, and US size equivalents. Don't put them in notes either.",
@@ -210,12 +212,14 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     return null;
   };
 
-  // Matched only when the printed name is exactly a list value or label,
-  // ignoring case. "Seat" or "Hip - 9\" below waist" stay as printed.
+  // Matched only when the printed name is exactly a list value, label, or
+  // one of its other names in data, such as "Hips", ignoring case. "Seat"
+  // or "Hip - 9\" below waist" stay as printed.
   const measurementTypes = lists[measurementListKey(definitions)] ?? [];
   const measurementType = (printed: string) => {
     const lower = printed.toLowerCase();
-    return measurementTypes.find((v) => v.value === lower || v.label.toLowerCase() === lower)?.value ?? printed;
+    const names = (v: (typeof measurementTypes)[number]) => [v.value, v.label, ...(v.aliases ?? [])].map((n) => n.toLowerCase());
+    return measurementTypes.find((v) => names(v).includes(lower))?.value ?? printed;
   };
   const unknownNames: string[] = [];
 

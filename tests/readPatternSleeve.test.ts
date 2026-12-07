@@ -100,6 +100,29 @@ describe("checkSleeve (CAP-4, UNIT-1)", () => {
     expect(result.charts.body_measurement_chart[0]).toMatchObject({ amount: 33.5, amount_min: null, unit: "in", original_text: "33 1/2 in" });
   });
 
+  it("matches other names kept in the list's data, such as Hips, ignoring case", () => {
+    const withAliases: Lists = {
+      ...lists,
+      measurement_type: [
+        { id: "2", listKey: "measurement_type", value: "hip", label: "Hip", isOwn: false, aliases: ["Hips"] },
+        { id: "4", listKey: "measurement_type", value: "bust", label: "Bust", isOwn: false, aliases: ["Full bust", "Full Bust/Chest"] },
+      ],
+    };
+    const read = checkSleeve(
+      {
+        body_measurement_chart: [
+          { size: "8", measurement: "HIPS", amount: "36", unit: "in" },
+          { size: "8", measurement: "Full Bust/Chest", amount: "34", unit: "in" },
+          { size: "8", measurement: "Back waist length", amount: "16", unit: "in" },
+        ],
+      },
+      definitions,
+      withAliases,
+    );
+    expect(read.charts.body_measurement_chart.map((e) => e.measurement_type)).toEqual(["hip", "bust", "Back waist length"]);
+    expect(read.toCheck).toEqual([`Body measurement "Back waist length" isn't one the app knows. Check what this pattern means by it.`]);
+  });
+
   it("never matches a similar name, such as Seat for hip", () => {
     const seat = checkSleeve(
       { body_measurement_chart: [{ size: "S", measurement: "Seat", amount: "95-99", unit: "cm" }] },
@@ -167,6 +190,7 @@ describe("readPatternSleeveWith", () => {
     expect(prompt).toContain("Read every row and every column, for every size");
     expect(prompt).toContain("sleeve (front and back), its instruction pages, or both");
     expect(prompt).toContain("Skip size conversion tables");
+    expect(prompt).toContain("printed again as an example");
     expect(prompt).toContain("Never change it to a similar measurement");
     const keys = (sleeveSchema(simple) as { properties: { values: { items: { properties: { key: { enum: string[] } } } } } }).properties.values.items.properties.key.enum;
     expect(keys).toEqual(["brand", "pattern_number", "garment_type", "sizes"]);

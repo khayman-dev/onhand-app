@@ -335,7 +335,7 @@ The repo goes public so technical makers can run their own copy and adapt it to 
 Each craft's documents have their own layouts and quirks. Sewing patterns have yardage rows by fabric width, nap marks, and size guides with ranges or unusual measurement names such as "Seat". Knitting patterns have gauge, needle sizes, yarn weights, and stitch counts per size. Getting AI reading right for a craft takes a loop of testing with real documents and tuning the reading rules, as the M3 early sleeve test did for sewing. A fork for another craft should expect to do the same.
 
 - **Today:** the sewing reading rules are written into the code, in the instructions in `src/core/ai/readPatternSleeve.ts`. They mix general rules, such as copying what's printed and never converting, with sewing-specific ones, such as fabric widths starting each yardage row. The chart shapes come from `attribute_definitions` (ARCH-2).
-- **How to test a craft's reading:** run a preview with the preview-only test page (`/test/sleeve` for sewing). Read a handful of real documents, compare each read with the original, note whole-chart mistakes and single wrong entries, and adjust the rules until they hold up. Keep the documents themselves out of the repo (OSS-3).
+- **How to test a craft's reading:** run a preview with the preview-only test pages (`/test/sleeve` for photos and `/test/website` for pattern websites, for sewing). Read a handful of real documents, compare each read with the original, note whole-chart mistakes and single wrong entries, and adjust the rules until they hold up. Keep the documents themselves out of the repo (OSS-3).
 - **Planned for M8 (decided 2026-11-29 by the product owner):** the reader keeps being tuned in code during the alpha, where a fix is a small tested change. In M8, split the sewing-specific rules into their own file, such as `src/core/ai/crafts/sewing.ts`, leaving the general rules in the shared reader, and write the build-your-own guide around that file. Moving the rules into the collection type's data waits until a real second craft shows what shape they should take. Moving only the instructions wouldn't make a fork data-only anyway: the answer's shape, its checks, the spot check, and the chart screens are built around sewing too.
 - **Build-your-own guide (OSS-7):** add a section on tuning reading for a new craft, using these steps.
 
@@ -358,7 +358,16 @@ Each craft's documents have their own layouts and quirks. Sewing patterns have y
 - What is the product name? Decided 2026-11-29 by the product owner: OnHand (decision 0017). Check USPTO trademarks and domain availability before buying the domain, before the beta.
 - How often does an iPhone home screen app ask again for microphone permission? Test in M2.
 - How accurately does Claude read whole yardage charts from sleeve photos? Test before M3.
-- Which pattern websites can be read through web fetch, and where does each put its charts? Test in M3b on Seamwork, Sew Over It, Helen's Closet, Sew House Seven, Closet Core, and Ose Patterns.
+- Which pattern websites can be read through web fetch, and where does each put its charts? Tested in M3b on 2026-12-07 by the product owner, on the preview's `/test/website` page:
+
+  | Site | Charts | Result |
+  |---|---|---|
+  | Seamwork | Linked PDF, imperial and metric, sizes 00–16 and 12–30 | Works. Two size ranges need labels. |
+  | Closet Core | Page or linked PDF | Works. "Full bust" and "Hips" now match (measurement name list). |
+  | Helen's Closet | Linked PDF, also linked from an older address. The inch chart is printed again as a "Choosing a size" example. | Works, after reading the PDF once and the example once. Search links from the shop are about 700 characters and are shortened. The Elliot chart prints "36-35" for hips at 4-6, a typo the checks flag. |
+  | Sew Over It | Images in the product photo gallery: body measurements and finished garment in inches, fabric in metres with widths in cm | Reads with little detail, since the charts are only in images. Needs chart images, from a gallery of several photos. |
+  | Sew House Seven | Images on the page | No yardage. Needs chart images. |
+  | Ose Patterns | Images on the page. One image can hold French, English cm and English inch tables, with EUR, US and UK sizes, decimal commas, and a "(in CM)" heading over amounts in metres | Details read from the English pages (`/en`); no charts. Needs chart images. The French pages read in French. Text isn't translated (product owner, 2026-12-07). |
 - What do users see as the label for a collection type? "Craft" may read best for makers.
 - Which open-source license? Decided 2026-11-29: MIT.
 - Does the repo go public after the alpha or after the beta? Decided 2026-11-29: the core after the alpha (M8a), the add-on after the beta (M8b, decision 0017).

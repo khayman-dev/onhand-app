@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { startPatternRead, waitForPatternRead } from "@/core/capture/readPattern";
+import { startPatternRead, startWebsiteRead, waitForPatternRead, websiteEndpoint } from "@/core/capture/readPattern";
 
 const read = { proposal: { values: [], notes: "", charts: {}, toCheck: [] }, lists: {}, seconds: 50 };
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -72,5 +72,28 @@ describe("waitForPatternRead", () => {
     });
     expect(outcome).toMatchObject({ ok: false, failure: { kind: "unavailable" } });
     expect(time).toBeGreaterThanOrEqual(6 * 60 * 1000);
+  });
+});
+
+describe("startWebsiteRead (CAP-5)", () => {
+  it("sends the address as JSON and checks back on the website read, not the photo read", async () => {
+    let sent: RequestInit | undefined;
+    const calls: string[] = [];
+    const answers = [json({ job: "job-2" }, 202), json(read)];
+    const fetcher = (async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (init?.method === "POST") sent = init;
+      return answers.shift()!;
+    }) as typeof fetch;
+    const outcome = await startWebsiteRead("https://patterns.example.com/sample-top", { fetcher, wait: noWait });
+    expect(outcome).toEqual({ ok: true, read });
+    expect(JSON.parse(String(sent?.body))).toEqual({ url: "https://patterns.example.com/sample-top" });
+    expect(calls).toEqual(["POST /api/website/read", "GET /api/website/read?job=job-2"]);
+  });
+
+  it("picks up a started website read on its own endpoint", async () => {
+    const { fetcher, calls } = script(json(read));
+    await waitForPatternRead("job-3", { fetcher, wait: noWait, endpoint: websiteEndpoint });
+    expect(calls).toEqual(["GET /api/website/read?job=job-3"]);
   });
 });
