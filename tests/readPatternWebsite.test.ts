@@ -3,7 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { AttributeDefinition, Lists } from "@/core/attributes/types";
 import { collectFetches, type FetchRequest, type FetchResult, type JsonRequest } from "@/core/ai/claude";
 import { AiServiceError } from "@/core/ai/errors";
-import { cleanPatternLink, readPatternWebsiteWith } from "@/core/ai/readPatternWebsite";
+import { cleanPatternLink, readPatternWebsiteWith, withoutCopies } from "@/core/ai/readPatternWebsite";
 import { sleevePrompt } from "@/core/ai/readPatternSleeve";
 
 // Sample data only (OSS-3). example.com addresses, made-up patterns.
@@ -168,5 +168,18 @@ describe("collectFetches", () => {
     collectFetches(content, new Map(), result);
     expect(result.pages).toEqual([page, chart]);
     expect(result.failures).toEqual([{ url: "https://patterns.example.com/blocked", code: "url_not_accessible" }]);
+  });
+});
+
+describe("withoutCopies", () => {
+  it("reads a chart PDF linked from two addresses only once", () => {
+    const copy = { ...chart, url: "https://old.example.com/uploads/2022/11/Sample-Top-Chart.pdf", data: "JVBERi0xLjc=" };
+    const renamed = { ...chart, url: "https://patterns.example.com/files/sample-top-chart.pdf?v=2" };
+    expect(withoutCopies([page, chart, { ...copy, url: copy.url.replace("Sample-Top-Chart", "sample-top-chart") }, renamed])).toEqual([page, chart]);
+  });
+
+  it("drops a page fetched twice, and keeps different pages and PDFs", () => {
+    const other = { ...chart, url: "https://patterns.example.com/files/sample-top-metric.pdf", data: "JVBERi0yLjA=" };
+    expect(withoutCopies([page, { ...page }, chart, other])).toEqual([page, chart, other]);
   });
 });

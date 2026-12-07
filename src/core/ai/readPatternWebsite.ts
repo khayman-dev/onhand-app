@@ -1,6 +1,6 @@
 import type { AttributeDefinition, Lists } from "@/core/attributes/types";
 import { editableDefinitions } from "@/core/attributes/values";
-import type { FetchRequest, FetchResult, JsonRequest } from "./claude";
+import type { FetchedPage, FetchRequest, FetchResult, JsonRequest } from "./claude";
 import { AiServiceError } from "./errors";
 import type { ProposedValue } from "./extractAttributes";
 import { checkSleeve, sleevePrompt, sleeveSchema, type SleeveProposal } from "./readPatternSleeve";
@@ -71,6 +71,7 @@ export function fetchRequest(link: string): FetchRequest {
       "You fetch a sewing pattern's web page and its chart documents, so another step can read them.",
       "1. Fetch the address the user gives.",
       "2. If the page links to the pattern's size chart, body measurements, finished measurements, or fabric requirements as a separate page or PDF, such as \"Size and fabric charts\" or \"View size chart\", fetch those too. When both an imperial and a metric version are offered, fetch only the imperial one.",
+      "Fetch each chart document once. If the same file is linked from two addresses, such as a shop's file server and an older website, fetch only one.",
       "Fetch nothing else: no other patterns, shop pages, blogs, reviews, or search results.",
       "When you're done, answer with the single word: done.",
     ].join("\n"),
@@ -89,6 +90,7 @@ export async function readPatternWebsiteWith(
   if (link.length > maxLinkLength) throw new AiServiceError("unreadable", "The web address is too long to read.");
 
   const fetched = await fetchPages(fetchRequest(link));
+  fetched.pages = withoutCopies(fetched.pages);
   if (fetched.pages.length === 0) {
     const codes = fetched.failures.map((f) => f.code).join(", ") || "nothing fetched";
     throw new AiServiceError("unreadable", `The website couldn't be read (${codes}).`);
@@ -121,4 +123,28 @@ export async function readPatternWebsiteWith(
   for (const f of chartFailures) toCheck.push(`A linked page couldn't be read: ${f.url}`);
 
   return { ...proposal, values, toCheck, link, pagesRead: fetched.pages.map((p) => p.url) };
+}
+
+/**
+ * Drops a second copy of the same page or PDF, such as one chart PDF linked
+ * from two addresses, so a chart isn't read twice. A copy has the same
+ * content, or is a PDF with the same file name.
+ */
+export function withoutCopies(pages: FetchedPage[]): FetchedPage[] {
+  const seen = new Set<string>();
+  return pages.filter((page) => {
+    const keys = [`data:${page.data}`];
+    if (page.kind === "pdf") keys.push(`pdf:${fileName(page.url)}`);
+    if (keys.some((k) => seen.has(k))) return false;
+    keys.forEach((k) => seen.add(k));
+    return true;
+  });
+}
+
+function fileName(url: string): string {
+  try {
+    return decodeURIComponent(new URL(url).pathname.split("/").pop() ?? "").toLowerCase();
+  } catch {
+    return url;
+  }
 }
