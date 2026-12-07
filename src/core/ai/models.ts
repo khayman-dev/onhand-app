@@ -14,3 +14,6 @@ export const extractionEffort = "medium" as const;
 
 /** Reading whole charts from photos is harder, so sleeve reads think more. */
 export const sleeveEffort = "high" as const;
+
+/** Fetching a pattern's website and its chart PDFs is simple, so it thinks least. The read that follows uses sleeveEffort. */
+export const fetchEffort = "low" as const;

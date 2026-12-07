@@ -10,7 +10,7 @@ import { AiServiceError } from "./errors";
  * counted.
  */
 
-export type AiJobKind = "voice" | "voice_text" | "sleeve";
+export type AiJobKind = "voice" | "voice_text" | "sleeve" | "website" | "website_search";
 
 /** The monthly limit from the server setting, or null for no limit. */
 export function monthlyLimit(value = process.env.STASH_AI_MONTHLY_LIMIT): number | null {
