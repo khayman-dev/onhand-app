@@ -179,7 +179,7 @@ The match module has a simple interface, so AI matching can be added beside it l
 | transcribe | Audio recording | Text | OpenAI gpt-4o-mini-transcribe |
 | readPatternSleeve | Up to six photos of the sleeve and/or instructions | Proposed pattern attributes, including whole charts | Claude API |
 | extractAttributes | Transcript and item type | Proposed attribute values and notes | Claude API |
-| readPatternWebsite | A pattern's web address | The same proposal as readPatternSleeve, from the page and its linked size and fabric chart PDFs | Claude API web fetch |
+| readPatternWebsite | A pattern's web address | The same proposal as readPatternSleeve, from the page, its linked size and fabric chart PDFs, and chart pictures on the page. The fetch step lists the pictures' addresses, and the read passes them to the provider by address. | Claude API web fetch |
 | findPatternWebsite | Brand, name, and number read from a photo | A proposed link for the user to confirm | Claude API web search |
 
 - Each function returns proposed values in a fixed format built from `attribute_definitions`. The review screen shows them before anything is saved (CAP-6, VOICE-3).
@@ -365,9 +365,9 @@ Each craft's documents have their own layouts and quirks. Sewing patterns have y
   | Seamwork | Linked PDF, imperial and metric, sizes 00–16 and 12–30 | Works. Two size ranges need labels. |
   | Closet Core | Page or linked PDF | Works. "Full bust" and "Hips" now match (measurement name list). |
   | Helen's Closet | Linked PDF, also linked from an older address. The inch chart is printed again as a "Choosing a size" example. | Works, after reading the PDF once and the example once. Search links from the shop are about 700 characters and are shortened. The Elliot chart prints "36-35" for hips at 4-6, a typo the checks flag. |
-  | Sew Over It | Images in the product photo gallery: body measurements and finished garment in inches, fabric in metres with widths in cm | Reads with little detail, since the charts are only in images. Needs chart images, from a gallery of several photos. |
-  | Sew House Seven | Images on the page | No yardage. Needs chart images. |
-  | Ose Patterns | Images on the page. One image can hold French, English cm and English inch tables, with EUR, US and UK sizes, decimal commas, and a "(in CM)" heading over amounts in metres | Details read from the English pages (`/en`); no charts. Needs chart images. The French pages read in French. Text isn't translated (product owner, 2026-12-07). |
+  | Sew Over It | Images in the product photo gallery: body measurements and finished garment in inches, fabric in metres with widths in cm | Works, from the chart pictures in the gallery (#66). |
+  | Sew House Seven | Images on the page. Yardage is given per size group, such as 00-6, with optional facings, interfacing in inches, and a line under the chart | Works, from the chart pictures (#66). Each size group is split into its sizes. |
+  | Ose Patterns | Images on the page. One image can hold French, English cm and English inch tables, with EUR, US and UK sizes, decimal commas, and a "(in CM)" heading over amounts in metres | Works from the English pages (`/en`) and the chart pictures (#66). The French pages read in French. Text isn't translated (product owner, 2026-12-07). |
 - What do users see as the label for a collection type? "Craft" may read best for makers.
 - Which open-source license? Decided 2026-11-29: MIT.
 - Does the repo go public after the alpha or after the beta? Decided 2026-11-29: the core after the alpha (M8a), the add-on after the beta (M8b, decision 0017).

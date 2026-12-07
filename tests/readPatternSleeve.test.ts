@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AttributeDefinition, Lists } from "@/core/attributes/types";
 import type { JsonRequest } from "@/core/ai/claude";
-import { checkSleeve, readPatternSleeveWith, sleevePrompt, sleeveSchema } from "@/core/ai/readPatternSleeve";
+import { checkSleeve, readPatternSleeveWith, sizesIn, sleevePrompt, sleeveSchema } from "@/core/ai/readPatternSleeve";
 
 // Sample data only (OSS-3).
 const def = (d: Partial<AttributeDefinition> & Pick<AttributeDefinition, "key" | "label" | "dataType">): AttributeDefinition => ({
@@ -91,6 +91,7 @@ describe("checkSleeve (CAP-4, UNIT-1)", () => {
     expect(result.toCheck).toEqual([
       `Fabric, size 12, view A: "2 3/4? yd" couldn't be read as an amount.`,
       `Body measurement "Back waist length" isn't one the app knows. Check what this pattern means by it.`,
+      "The body measurement chart has no measurements for size 10. Check the chart.",
       "Fabric, size 8, view E: 2 amounts but no fabric width.",
     ]);
   });
@@ -307,5 +308,84 @@ describe("alternative widths", () => {
     const { parseFabricWidth } = await import("@/core/ai/readPatternSleeve");
     expect(parseFabricWidth('20 to 25"')).toEqual({ amount: 20, unit: "in", text: '20 to 25"' });
     expect(parseFabricWidth("90 to 112 cm")).toEqual({ amount: 90, unit: "cm", text: "90 to 112 cm" });
+  });
+});
+
+// A made-up chart laid out like some websites print theirs: a heading that
+// says "(in CM)" over amounts in meters, with decimal commas.
+describe("decimal commas and a heading's unit", () => {
+  const read = (unit: string) =>
+    checkSleeve(
+      {
+        yardage_chart: [
+          { material: "Fabric", size: "36", view: "", fabric_width: "140 cm", nap: "", amount: "0,85", unit },
+          { material: "Fabric", size: "38", view: "", fabric_width: "140 cm", nap: "", amount: "1,25", unit },
+        ],
+      },
+      definitions,
+      lists,
+    );
+
+  it("reads a decimal comma as a decimal point, keeping the text as printed", () => {
+    expect(read("m").charts.yardage_chart[0]).toMatchObject({ amount: 0.85, unit: "m", original_text: "0,85 m", fabric_width: { amount: 140, unit: "cm" } });
+    expect(read("m").toCheck).toEqual([]);
+  });
+
+  it("flags fabric amounts in cm too small to be centimeters, once per material", () => {
+    expect(read("cm").toCheck).toEqual([`Fabric: "0,85 cm" is very little fabric. The chart's amounts may be in meters; check the unit.`]);
+  });
+});
+
+describe("sizes missing from one chart", () => {
+  const yardage = (size: string) => ({ material: "Fabric", size, view: "", fabric_width: "140 cm", nap: "", amount: "1,25", unit: "m" });
+  const body = (size: string) => ({ size, measurement: "Hip", amount: "34", unit: "in" });
+
+  it("flags sizes the body chart has but the yardage chart doesn't, such as a missed first column", () => {
+    const read = checkSleeve({ yardage_chart: ["38", "40"].map(yardage), body_measurement_chart: ["36", "38", "40"].map(body) }, definitions, lists);
+    expect(read.toCheck).toEqual(["The yardage chart has no amounts for size 36. Check the chart."]);
+  });
+
+  it("flags sizes the yardage chart has but the body chart doesn't", () => {
+    const read = checkSleeve({ yardage_chart: ["36", "38", "40"].map(yardage), body_measurement_chart: ["38"].map(body) }, definitions, lists);
+    expect(read.toCheck).toEqual(["The body measurement chart has no measurements for sizes 36, 40. Check the chart."]);
+  });
+
+  it("says nothing when the charts cover the same sizes, or one is missing", () => {
+    expect(checkSleeve({ yardage_chart: ["36", "38"].map(yardage), body_measurement_chart: ["38", "36"].map(body) }, definitions, lists).toCheck).toEqual([]);
+    expect(checkSleeve({ yardage_chart: ["36"].map(yardage) }, definitions, lists).toCheck).toEqual([]);
+  });
+});
+
+// A made-up chart that prints one amount per size group, as some websites do.
+describe("size groups in a yardage chart", () => {
+  const body = ["00", "0", "2", "4", "6", "8"].map((size) => ({ size, measurement: "Hip", amount: "34", unit: "in" }));
+  const read = checkSleeve(
+    {
+      yardage_chart: [
+        { material: "Fabric", size: "00-4", view: "A", fabric_width: '44"', nap: "", amount: "1 3/4", unit: "yd" },
+        { material: "Fabric", size: "6 – 8", view: "A", fabric_width: '44"', nap: "", amount: "2", unit: "yd" },
+      ],
+      body_measurement_chart: body,
+    },
+    definitions,
+    lists,
+  );
+
+  it("gives each size in a group its own entry, with the amount as printed", () => {
+    expect(read.charts.yardage_chart.map((e) => [e.size, e.amount, e.original_text])).toEqual([
+      ["00", 1.75, "1 3/4 yd"],
+      ["0", 1.75, "1 3/4 yd"],
+      ["2", 1.75, "1 3/4 yd"],
+      ["4", 1.75, "1 3/4 yd"],
+      ["6", 2, "2 yd"],
+      ["8", 2, "2 yd"],
+    ]);
+    expect(read.toCheck).toEqual([]);
+  });
+
+  it("keeps a size as printed when its ends aren't sizes the pattern lists", () => {
+    expect(sizesIn("B-cup", ["00", "0", "2"])).toEqual(["B-cup"]);
+    expect(sizesIn("2-00", ["00", "0", "2"])).toEqual(["2-00"]);
+    expect(sizesIn("12", ["10", "12"])).toEqual(["12"]);
   });
 });

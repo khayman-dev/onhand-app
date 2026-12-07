@@ -27,6 +27,7 @@ const unicodeFractionClass = `[${Object.keys(unicodeFractions).join("")}]`;
 const hedges = /^(?:about|approx\.?|approximately|around|roughly|~|ca\.?)\s*/i;
 
 // Amount forms: "2 1/2", "2-1/2", "2½", "½", "3/8", "1.5", ".5", "2".
+// A decimal comma, "1,5", is read as "1.5" before this pattern.
 const amountPattern = new RegExp(
   "^(" +
     `\\d+(?:\\s+|-)\\d+\\s*/\\s*\\d+` + // whole and fraction: 2 1/2, 2-1/2
@@ -48,7 +49,9 @@ export function parseMeasurement(input: string, allowedUnits?: readonly string[]
   const text = input.trim();
   if (text === "") return { ok: true, value: null };
 
-  const body = text.replace(hedges, "").trim();
+  // A decimal comma, as in "0,85" or "1,5 m": one or two digits after the
+  // comma. The text keeps the comma as entered.
+  const body = text.replace(hedges, "").trim().replace(/^(\d+),(\d{1,2})(?!\d)/, "$1.$2");
   const match = amountPattern.exec(body);
   if (!match) {
     return { ok: false, error: `Start with a number, such as "2 1/2 yd" or "1.5 m".` };

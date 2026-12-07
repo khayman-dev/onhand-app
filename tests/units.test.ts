@@ -59,6 +59,20 @@ describe("decimals and common fractions (UNIT-3)", () => {
   });
 });
 
+describe("decimal commas, as printed in many countries", () => {
+  it.each([
+    ["0,85 m", 0.85],
+    ["1,5 m", 1.5],
+    ["about 2,25 m", 2.25],
+  ] as const)("%s → %s, keeping the comma in the text", (input, amount) => {
+    expect(ok(input)).toEqual({ amount, unit: "m", text: input });
+  });
+
+  it("doesn't read a thousands comma as a decimal", () => {
+    expect(() => ok("1,250 m")).toThrow();
+  });
+});
+
 describe("no unit is still valid (UNIT-5)", () => {
   it("keeps a plain number with no unit", () => {
     expect(ok("12")).toEqual({ amount: 12, unit: null, text: "12" });
@@ -113,7 +127,7 @@ describe("blank and unreadable input", () => {
     ["2 pieces", /"pieces" isn't a unit/],
     ["1 yd 18 in", /one amount and one unit/],
     ["2-3 yd", /one amount and one unit/],
-    ["1,5 m", /one amount and one unit/],
+    ["1,250 m", /one amount and one unit/],
     ["3/0 in", /bottom number/],
   ] as const)("%s", (input, message) => {
     expect(error(input)).toMatch(message);

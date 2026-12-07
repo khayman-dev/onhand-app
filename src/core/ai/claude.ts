@@ -25,6 +25,8 @@ export type JsonRequest = {
   images?: Uint8Array[];
   /** Pages fetched from a pattern's website, read like photos (CAP-5). */
   documents?: FetchedPage[];
+  /** Pictures on a pattern's website, such as chart images, by address. The provider fetches them. */
+  imageUrls?: string[];
   /** "sleeve" thinks harder and allows a longer answer, for whole charts. */
   kind?: "text" | "sleeve";
 };
@@ -34,6 +36,9 @@ export async function jsonFromClaude(request: JsonRequest): Promise<unknown> {
   const sleeve = request.kind === "sleeve";
   const content: Anthropic.Beta.BetaContentBlockParam[] = [
     ...(request.documents ?? []).map(documentBlock),
+    ...(request.imageUrls ?? []).map(
+      (url): Anthropic.Beta.BetaImageBlockParam => ({ type: "image", source: { type: "url", url } }),
+    ),
     ...(request.images ?? []).map(
       (bytes): Anthropic.Beta.BetaImageBlockParam => ({
         type: "image",
@@ -98,6 +103,8 @@ export type FetchResult = {
   pages: FetchedPage[];
   /** Fetches that failed, such as a page the site wouldn't serve. */
   failures: { url: string | null; code: string }[];
+  /** What the fetch step answered when it was done, such as a list of chart picture addresses. */
+  answer: string;
 };
 
 /**
@@ -114,7 +121,7 @@ export async function fetchPagesWithClaude(request: FetchRequest): Promise<Fetch
     allowed_callers: ["direct"],
   };
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: request.input }];
-  const result: FetchResult = { pages: [], failures: [] };
+  const result: FetchResult = { pages: [], failures: [], answer: "" };
   const urls = new Map<string, string | null>();
 
   // A long turn can pause; send it back to continue, a few times at most.
@@ -137,6 +144,7 @@ export async function fetchPagesWithClaude(request: FetchRequest): Promise<Fetch
       throw toAiError(error);
     }
     collectFetches(response.content, urls, result);
+    for (const block of response.content) if (block.type === "text") result.answer += `${block.text}\n`;
     if (response.stop_reason !== "pause_turn") break;
     messages.push({ role: "assistant", content: response.content });
   }

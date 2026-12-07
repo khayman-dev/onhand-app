@@ -150,7 +150,7 @@ const introFor: Record<ReadSource, string> = {
   website: [
     "You are reading a sewing pattern from its website: the pattern's page, and any size, measurement, or fabric chart documents it links to. Websites vary a lot: read every chart wherever it appears, on the page or in a document.",
     "Read only this pattern. Ignore other patterns, related products, reviews, bundles, classes, and shop or membership offers on the page.",
-    "The page's images aren't included. If a chart is only in an image, leave it out.",
+    "Pictures from the page may come after the documents, such as a product photo gallery. Read the charts in them like any other chart. Ignore pictures that aren't charts, such as garment photos. If a chart is only in a picture that isn't included, leave it out.",
     "If the same pattern is given in English and another language, read the English one.",
   ].join("\n"),
 };
@@ -169,18 +169,26 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source
     ...lines,
     "For a list detail, use the option code. For sizes, write the sizes printed, separated by commas, such as \"6, 8, 10, 12\".",
     "",
-    "Charts. Read every row and every column, for every size:",
+    "Charts. Read every row and every column, for every size, including the first size column. The charts of one pattern usually cover the same sizes:",
     "- views: each view or version, with its label (such as \"A\") and a short name or description.",
     "- yardage_chart: one entry per material, view, fabric width, and size.",
     "  - How these charts are laid out: the sizes run across the top. Under each view there is one row of amounts per fabric width, and the width is printed once at the start of its row, such as 45\" or 60\". Every amount in that row belongs to that width. A view usually has two or more rows, one per width, so most sizes have two or more amounts. Give each its own entry with its row's width. Never leave fabric_width empty when the row starts with a width.",
     "  - If a later view's rows have no width printed, they use the widths of the rows above, in the same order.",
     "  - Some amounts are printed on one line instead of in the size columns, with one amount for every size, such as \"E 7/8 yd. of 45\" or 60\"\" or \"Interfacing 3/8 yd. of 20\" to 25\" lightweight fusible\". Read these too. Give one entry per size, each with the same amount, and write fabric_width as printed, such as 45\" or 60\" or 20\" to 25\". Use the line's label for view or material: \"E\" is a view, and \"Interfacing\" is a material, for the view it's printed under.",
+    "  - Some charts give one amount for a group of sizes, such as \"00-6\" or \"8-16\". Give one entry per group, with size written as printed, such as \"00-6\".",
+    "  - Read every row down to the bottom of the chart, including optional materials, facings, and interfacing rows, and lines under the chart with an amount, such as \"optional for sleeve head: 1/4 yard of fine mesh tulle\". Write \"(optional)\" after the material when the chart says it's optional, such as \"Alternate fabric for facings (optional)\".",
+    "  - An amount can be a length in inches, such as 28\" of 22\" wide interfacing: write amount 28 and unit in.",
     "  - Every view in the views list usually has an amount. Check the whole chart, including single lines between and under the rows, before leaving a view out.",
     "  - material: what the rows are for, as printed in the chart's headings, such as \"Fabric\", \"Contrast\", \"Lining\", or \"Fusible interfacing\". Use \"Fabric\" for the main fabric.",
     "  - view: only the view's label, such as \"A\" or \"A, B\". Never put the material in view. Use an empty string if the chart has no views.",
     "  - nap: if this row's width has a mark such as * or **, write only the short explanation for that one mark, such as \"with nap\" or \"without nap\". Count the marks exactly: *, **, and *** are different marks with different meanings, so match the row's mark to the same number of marks in the legend. Never copy the whole legend. If the row has no mark, use an empty string.",
     "  - Write amount exactly as printed, such as \"2 3/8\" or \"1.6\", and unit as printed, such as \"yd\" or \"m\". Write fabric_width as printed without its marks, such as 45\", 44/45\" (fabric 44 or 45 inches wide), or 115 cm. Use an empty string for an empty cell.",
     "- When the same chart is printed twice, once in inches and yards and once in metric, read only the inches and yards one. Don't add the metric copy.",
+    "- When a chart is printed in more than one language, such as French and English tables in one picture, read only the English one.",
+    "- When a chart is printed in more than one unit system, such as centimeter and inch tables, read only the inches one.",
+    "- Write a decimal comma as printed, such as \"0,85\".",
+    "- A unit in a chart's heading, such as \"(in CM)\", may not be the unit of every amount. Write the unit the amounts are actually in: fabric amounts such as 0,85 or 2.4 are meters or yards, never centimeters, even when the heading says cm. The cm is then the fabric width's unit, such as 140 cm.",
+    "- When sizes are printed in more than one system, such as EUR, US, and UK size rows over one chart, use the first row, the pattern's own sizes, as the size in every entry.",
     "- When a chart is printed again as an example, such as a copy with highlighted cells under \"Choosing a size\", read it only once.",
     "- body_measurement_chart: one entry per size and measurement, such as bust, waist, and hip. Write the measurement name exactly as printed, such as \"Seat\" or \"Hip - 9 in below waist\". Never change it to a similar measurement. Write amount and unit as printed, including a range such as \"84-88\". If the chart gives the unit once, such as \"(cm)\" in a heading, use it for every entry. If the chart gives both inches and centimeters, use inches.",
     "- finished_measurements: the finished garment measurements, one entry per size, view, and measurement, such as finished bust or back length. Write the view label, or an empty string if it applies to all views. Write measurement, amount, and unit as printed. Put these here, not in notes.",
@@ -188,7 +196,7 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source
     "- fabric_recommendations: the suggested fabrics, with the view they're for, or an empty string.",
     "- notions_required: the notions listed, such as \"7 in zipper\", with the view, or an empty string.",
     "",
-    "Put anything else worth keeping, such as the pattern's difficulty, in notes. Leave notes blank otherwise.",
+    "Put anything else worth keeping in notes, such as the pattern's difficulty, the height it's drafted for, or a footnote that explains a measurement, such as \"Length: from centre back neck to centre back hem\". Leave notes blank otherwise.",
   ].join("\n");
 }
 
@@ -233,19 +241,29 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     return null;
   };
 
+  // The pattern's single sizes, in printed order: from the body chart, the
+  // finished measurements, and the sizes value.
+  const sizesValue = short.values.find((v) => v.key === "sizes")?.value;
+  const listedSizes: string[] = [];
+  for (const size of [
+    ...rows("body_measurement_chart").map((r) => str(r.size)),
+    ...rows("finished_measurements").map((r) => str(r.size)),
+    ...(Array.isArray(sizesValue) ? sizesValue.filter((v): v is string => typeof v === "string") : []),
+  ]) {
+    if (size && !listedSizes.includes(size)) listedSizes.push(size);
+  }
+
   // An amount printed once for every size, such as "E 7/8 yd. of 45\" or 60\"",
   // may come back with no size. It applies to every size in the chart.
   const chartSizes: string[] = [];
   for (const key of ["yardage_chart", "body_measurement_chart"]) {
     for (const r of rows(key)) {
-      const size = str(r.size);
-      if (size && !chartSizes.includes(size)) chartSizes.push(size);
+      for (const size of sizesIn(str(r.size), listedSizes)) {
+        if (size && !chartSizes.includes(size)) chartSizes.push(size);
+      }
     }
   }
-  if (chartSizes.length === 0) {
-    const sizes = short.values.find((v) => v.key === "sizes")?.value;
-    if (Array.isArray(sizes)) chartSizes.push(...sizes.filter((v): v is string => typeof v === "string"));
-  }
+  if (chartSizes.length === 0) chartSizes.push(...listedSizes);
 
   const yardage: YardageEntry[] = [];
   for (const r of rows("yardage_chart")) {
@@ -255,7 +273,8 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     const where = `${material}${size ? `, size ${size}` : ""}${view ? `, view ${view}` : ""}`;
     const m = amountOf(str(r.amount), str(r.unit), where);
     if (!m) continue;
-    const sizes = size ? [size] : chartSizes;
+    // A size group, such as "00-6", is one amount for each size in it.
+    const sizes = size ? sizesIn(size, listedSizes) : chartSizes;
     // "45\" or 60\"" means either width takes the same amount: one entry for each.
     const widths = alternativeWidths(str(r.fabric_width)).map(parseFabricWidth);
     for (const s of sizes) {
@@ -322,6 +341,30 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
   }
   for (const w of oddWidths) toCheck.push(`Fabric width "${w}" looks unlikely. Check the chart's widths.`);
 
+  // The yardage and body charts usually cover the same sizes. A size in one
+  // but not the other was probably missed, such as the first column.
+  if (charts.yardage_chart.length > 0 && charts.body_measurement_chart.length > 0) {
+    const yardageSizes = new Set(charts.yardage_chart.map((e) => e.size));
+    const bodySizes = new Set(charts.body_measurement_chart.map((e) => e.size));
+    const missing = (from: Set<string>, other: Set<string>) => [...other].filter((size) => !from.has(size));
+    const sizeList = (sizes: string[]) => `size${sizes.length > 1 ? "s" : ""} ${sizes.join(", ")}`;
+    const noYardage = missing(yardageSizes, bodySizes);
+    const noBody = missing(bodySizes, yardageSizes);
+    if (noYardage.length > 0) toCheck.push(`The yardage chart has no amounts for ${sizeList(noYardage)}. Check the chart.`);
+    if (noBody.length > 0) toCheck.push(`The body measurement chart has no measurements for ${sizeList(noBody)}. Check the chart.`);
+  }
+
+  // A fabric amount under 10 cm is almost certainly in meters, such as 0,85
+  // under a chart heading that says "(in CM)". Listed once per material.
+  const tinyAmounts = new Map<string, string>();
+  for (const e of charts.yardage_chart) {
+    const small = (e.unit === "cm" && e.amount < 10) || e.unit === "mm";
+    if (small && !tinyAmounts.has(e.material)) tinyAmounts.set(e.material, e.original_text);
+  }
+  for (const [material, text] of tinyAmounts) {
+    toCheck.push(`${material}: "${text}" is very little fabric. The chart's amounts may be in meters; check the unit.`);
+  }
+
   // A view with no yardage was probably missed, such as one printed on a single line.
   if (has.has("views") && has.has("yardage_chart") && charts.yardage_chart.length > 0) {
     const covered = new Set(charts.yardage_chart.flatMap((e) => viewLabels(e.view ?? "")));
@@ -346,6 +389,20 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
   }
 
   return { values: short.values, notes: short.notes, charts, toCheck };
+}
+
+/**
+ * The sizes in a size group printed in a chart, such as "00-6" or "8 – 16",
+ * when both ends are sizes the pattern lists: "00-6" is 00, 0, 2, 4, 6.
+ * Anything else is one size, as printed.
+ */
+export function sizesIn(size: string, listedSizes: string[]): string[] {
+  const m = /^(.+?)\s*[-–—]\s*(.+)$/.exec(size);
+  if (!m) return [size];
+  const first = listedSizes.indexOf(m[1].trim());
+  const last = listedSizes.indexOf(m[2].trim());
+  if (first === -1 || last === -1 || last < first) return [size];
+  return listedSizes.slice(first, last + 1);
 }
 
 /**
