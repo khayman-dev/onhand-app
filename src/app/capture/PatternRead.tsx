@@ -171,6 +171,7 @@ export function PatternRead({
             onReview={onReview}
             onWorking={setWebsite}
             onWebsiteRead={onWebsiteRead}
+            charts={read.proposal.charts}
             disabled={disabled}
           />
           {spotCheck && (
