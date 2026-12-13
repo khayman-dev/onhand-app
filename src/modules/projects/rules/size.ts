@@ -12,24 +12,30 @@ import { convert } from "./convert";
  * converted only to compare them (UNIT-4), and results quote what was
  * entered and what the chart printed.
  *
- * Which measurements are compared comes from the sewing size rules
- * (ARCH-3): the ones for the pattern's garment types, and for a garment
- * type the rules don't list, the sizing measurements the chart gives.
- * Some, such as high bust, count only when the chart lists them.
+ * Which measurements pick the size comes from the sewing size rules
+ * (ARCH-3), by garment type: bust for tops, coats, and jackets, hip for
+ * pants and skirts, bust and hip for dresses. High bust counts with bust
+ * only when the chart lists it. Others, such as waist, are easy to adjust,
+ * so they're shown as fitting notes and never change the size.
  */
 
 /** The sewing size rules, read from the collection type's `size` rule set. */
 export type SizeRules = {
   tolerance: Tolerance;
-  /** Measurements each garment type is sized by, such as skirt: waist and hip. */
+  /** Measurements that pick each garment type's size, such as skirt: hip. */
   byGarmentType: Record<string, string[]>;
+  /** Measurements shown as fitting notes for each garment type, such as skirt: waist. */
+  fittingByGarmentType: Record<string, string[]>;
+  /**
+   * For a garment type the rules don't list, or none recorded: the first of
+   * these the chart lists picks the size, and the rest the chart lists are
+   * fitting notes.
+   */
+  otherGarmentTypes: string[];
   /** Measurements added when the chart lists them, such as high bust with bust. */
   alsoWhenListed: Record<string, string[]>;
-  /**
-   * Measurements that pick a size, in the order they're shown. For a garment
-   * type the rules don't list, the ones the chart gives are compared.
-   */
-  sizingMeasurements: string[];
+  /** The order measurements are shown in, such as high bust, bust, waist, hip. */
+  shownOrder: string[];
 };
 
 /** A person's current measurement of one type, as recorded. */
@@ -54,6 +60,17 @@ export type Compared = {
   smaller: { size: string; chartText: string } | null;
 };
 
+/**
+ * A measurement that doesn't pick the size, such as waist, with the size it
+ * fits, to adjust in fitting. Size is null when it's larger than every size.
+ */
+export type FittingNote = {
+  measurementType: string;
+  person: PersonMeasurement;
+  size: string | null;
+  chartText: string;
+};
+
 /** Something left out of a suggestion, stated so the user knows (size rules). */
 export type SizeNote =
   /** The chart has no value for a measurement this garment type needs. */
@@ -71,6 +88,8 @@ export type RangeSuggestion = {
   sizes: string[];
   compared: Compared[];
   notes: SizeNote[];
+  /** Measurements to adjust in fitting, which don't change the size. */
+  fitting: FittingNote[];
 };
 
 export type SizeSuggestion =
@@ -80,8 +99,10 @@ export type SizeSuggestion =
       result: "suggested";
       /** One per size range, so a chart with two ranges gets a size in each. */
       ranges: RangeSuggestion[];
-      /** The measurements compared, in the order shown. */
+      /** The measurements that pick the size, in the order shown. */
       measurements: string[];
+      /** Measurements shown as fitting notes, in the order shown. */
+      fittingMeasurements: string[];
       /** Needed measurements the person has no current record of. */
       personMissing: string[];
       /** Measurement names on the chart the app doesn't know, such as "Seat", kept as printed. */
@@ -107,8 +128,9 @@ export function suggestSizes(input: SizeInput): SizeSuggestion {
   const known = new Set(input.knownTypes);
   const unknownNames = [...listed].filter((t) => !known.has(t));
 
-  const required = requiredMeasurements(input.garmentTypes, rules, listed);
-  const measurements = shownOrder(required, rules);
+  const chosen = chooseMeasurements(input.garmentTypes, rules, listed);
+  const measurements = shownOrder(chosen.picking, rules);
+  const fittingMeasurements = shownOrder(chosen.fitting, rules);
   const personOf = (type: string) => input.person.find((p) => p.measurementType === type) ?? null;
   const personMissing = measurements.filter((m) => !personOf(m));
 
@@ -129,38 +151,61 @@ export function suggestSizes(input: SizeInput): SizeSuggestion {
       else if (result.kind === "larger") notes.push({ kind: "larger_than_chart", measurementType: type, person, largest: result.largest });
       else compared.push({ measurementType: type, person, size: result.size, chartText: result.chartText, smaller: result.smaller });
     }
+    const fitting: FittingNote[] = [];
+    for (const type of fittingMeasurements) {
+      const rows = entries.filter((e) => e.measurement_type === type);
+      const person = personOf(type);
+      if (rows.length === 0 || !person) continue;
+      const result = fitSize(person, rows, rules.tolerance);
+      if (result.kind === "fits") fitting.push({ measurementType: type, person, size: result.size, chartText: result.chartText });
+      else if (result.kind === "larger") fitting.push({ measurementType: type, person, size: null, chartText: result.largest.chartText });
+    }
     const sizes = order.filter((s) => compared.some((c) => c.size === s));
-    return { range, sizes, compared, notes };
+    return { range, sizes, compared, notes, fitting };
   });
 
-  return { result: "suggested", ranges, measurements, personMissing, unknownNames };
+  return { result: "suggested", ranges, measurements, fittingMeasurements, personMissing, unknownNames };
 }
 
 /**
- * The measurements to compare: each garment type's from the rules, and for
- * a garment type the rules don't list, or none recorded, the sizing
- * measurements the chart gives. Then any the rules add when the chart lists
- * them, such as high bust with bust.
+ * The measurements that pick the size, and those shown as fitting notes.
+ * Each garment type's come from the rules. For a garment type the rules
+ * don't list, or none recorded, the first of the other-types list the chart
+ * gives picks the size, such as bust, or hip when there's no bust. Then any
+ * the rules add when the chart lists them, such as high bust with bust. A
+ * measurement that picks the size for one garment type isn't also a
+ * fitting note.
  */
-export function requiredMeasurements(
+export function chooseMeasurements(
   garmentTypes: readonly string[],
   rules: SizeRules,
   listed: ReadonlySet<string>,
-): string[] {
-  const needed = new Set<string>();
-  const unlisted = garmentTypes.length === 0 || garmentTypes.some((g) => !rules.byGarmentType[g]);
-  for (const g of garmentTypes) for (const m of rules.byGarmentType[g] ?? []) needed.add(m);
-  if (unlisted) for (const m of rules.sizingMeasurements) if (listed.has(m)) needed.add(m);
-  for (const m of [...needed]) {
-    for (const extra of rules.alsoWhenListed[m] ?? []) if (listed.has(extra)) needed.add(extra);
+): { picking: string[]; fitting: string[] } {
+  const picking = new Set<string>();
+  const fitting = new Set<string>();
+  const types = garmentTypes.length > 0 ? garmentTypes : [null];
+  for (const g of types) {
+    const known = g !== null && rules.byGarmentType[g];
+    if (known) {
+      for (const m of rules.byGarmentType[g]) picking.add(m);
+      for (const m of rules.fittingByGarmentType[g] ?? []) if (listed.has(m)) fitting.add(m);
+    } else {
+      const inChart = rules.otherGarmentTypes.filter((m) => listed.has(m));
+      if (inChart.length > 0) picking.add(inChart[0]);
+      for (const m of inChart.slice(1)) fitting.add(m);
+    }
   }
-  return [...needed];
+  for (const m of [...picking]) {
+    for (const extra of rules.alsoWhenListed[m] ?? []) if (listed.has(extra)) picking.add(extra);
+  }
+  for (const m of picking) fitting.delete(m);
+  return { picking: [...picking], fitting: [...fitting] };
 }
 
 function shownOrder(types: string[], rules: SizeRules): string[] {
   const rank = (t: string) => {
-    const i = rules.sizingMeasurements.indexOf(t);
-    return i === -1 ? rules.sizingMeasurements.length : i;
+    const i = rules.shownOrder.indexOf(t);
+    return i === -1 ? rules.shownOrder.length : i;
   };
   return [...types].sort((a, b) => rank(a) - rank(b));
 }
@@ -236,13 +281,16 @@ export function readSizeRules(json: unknown): SizeRules | null {
   const r = json as Record<string, unknown>;
   const byGarmentType = readLists(r.measurements_by_garment_type);
   if (!byGarmentType) return null;
-  const alsoWhenListed = readLists(r.also_when_listed) ?? {};
-  const sizing = Array.isArray(r.sizing_measurements)
-    ? r.sizing_measurements.filter((m): m is string => typeof m === "string")
-    : [];
-  // Without its own list, every measurement the garment types use picks a size.
-  const fromTypes = [...new Set(Object.values(byGarmentType).flat())];
-  return { tolerance, byGarmentType, alsoWhenListed, sizingMeasurements: sizing.length > 0 ? sizing : fromTypes };
+  const strings = (value: unknown) =>
+    Array.isArray(value) ? value.filter((m): m is string => typeof m === "string") : [];
+  return {
+    tolerance,
+    byGarmentType,
+    fittingByGarmentType: readLists(r.fitting_by_garment_type) ?? {},
+    otherGarmentTypes: strings(r.other_garment_types),
+    alsoWhenListed: readLists(r.also_when_listed) ?? {},
+    shownOrder: strings(r.shown_order),
+  };
 }
 
 function readLists(value: unknown): Record<string, string[]> | null {

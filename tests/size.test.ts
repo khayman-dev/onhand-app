@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { BodyMeasurementEntry } from "@/core/ai/readPatternSleeve";
 import {
   readSizeRules,
-  requiredMeasurements,
+  chooseMeasurements,
   suggestSizes,
   type PersonMeasurement,
   type SizeInput,
@@ -53,9 +53,11 @@ const dressChart = [
 describe("size rules from the seed", () => {
   it("reads the tolerance, garment types, and high bust rule", () => {
     expect(rules.tolerance).toEqual({ rule: "at_most", amount: 0.25, unit: "in" });
-    expect(rules.byGarmentType.skirt).toEqual(["waist", "hip"]);
+    expect(rules.byGarmentType.skirt).toEqual(["hip"]);
+    expect(rules.fittingByGarmentType.skirt).toEqual(["waist"]);
+    expect(rules.otherGarmentTypes).toEqual(["bust", "hip", "waist"]);
     expect(rules.alsoWhenListed).toEqual({ bust: ["high_bust"] });
-    expect(rules.sizingMeasurements).toEqual(["high_bust", "bust", "waist", "hip"]);
+    expect(rules.shownOrder).toEqual(["high_bust", "bust", "waist", "hip"]);
   });
 
   it("refuses rules with no tolerance or garment types", () => {
@@ -63,11 +65,9 @@ describe("size rules from the seed", () => {
     expect(readSizeRules({ ...sizeJson, measurements_by_garment_type: undefined })).toBeNull();
   });
 
-  it("the migration adds the same high bust rule as the seed", () => {
-    const sql = readFileSync("supabase/migrations-projects/20261214010000_size_rules_high_bust.sql", "utf8");
-    const added = JSON.parse(/'(\{[\s\S]*?\})'::jsonb/.exec(sql)![1]);
-    expect(added.also_when_listed).toEqual(sizeJson.also_when_listed);
-    expect(added.sizing_measurements).toEqual(sizeJson.sizing_measurements);
+  it("the migration sets the same rules as the seed", () => {
+    const sql = readFileSync("supabase/migrations-projects/20261214010000_size_rules_by_garment_type.sql", "utf8");
+    expect(JSON.parse(/'(\{[\s\S]*\})'::jsonb/.exec(sql)![1])).toEqual(sizeJson);
   });
 });
 
@@ -75,20 +75,15 @@ describe("Section 8 size examples", () => {
   it("hip 45 in between hip 44 (18) and 46 (20) suggests 20 and shows both", () => {
     const s = suggest({ chart: dressChart, garmentTypes: ["skirt"], person: [person("hip", 45), person("waist", 30)] });
     const [r] = s.ranges;
-    expect(r.sizes).toEqual(["16", "20"]);
-    expect(r.compared.find((c) => c.measurementType === "hip")).toMatchObject({
-      size: "20",
-      chartText: "46 in",
-      smaller: { size: "18", chartText: "44 in" },
-    });
+    expect(r.sizes).toEqual(["20"]);
+    expect(r.compared).toMatchObject([{ measurementType: "hip", size: "20", chartText: "46 in", smaller: { size: "18", chartText: "44 in" } }]);
   });
 
   it("hip 112 cm fits a 44 in chart hip, within the 1/4 in tolerance, and stays 112 cm", () => {
     const hip = person("hip", 112, "cm");
-    const s = suggest({ chart: dressChart, garmentTypes: ["skirt"], person: [hip, person("waist", 32)] });
-    const c = s.ranges[0].compared.find((x) => x.measurementType === "hip")!;
-    expect(c.size).toBe("18");
-    expect(c.smaller).toBeNull();
+    const s = suggest({ chart: dressChart, garmentTypes: ["skirt"], person: [hip] });
+    const c = s.ranges[0].compared[0];
+    expect(c).toMatchObject({ measurementType: "hip", size: "18", smaller: null });
     expect(c.person.originalText).toBe("112 cm");
     expect(hip.amount).toBe(112);
   });
@@ -103,14 +98,14 @@ describe("Section 8 size examples", () => {
     expect(r.sizes).toEqual(["12", "14"]);
     expect(r.compared.map((c) => [c.measurementType, c.size])).toEqual([
       ["bust", "12"],
-      ["waist", "12"],
       ["hip", "14"],
     ]);
+    expect(r.fitting.map((f) => [f.measurementType, f.size])).toEqual([["waist", "12"]]);
   });
 
-  it("a skirt with waist and hip recorded and no bust doesn't report bust as missing", () => {
+  it("a skirt with waist and hip recorded but no bust doesn't report bust as missing", () => {
     const s = suggest({ chart: dressChart, garmentTypes: ["skirt"], person: [person("waist", 28), person("hip", 38)] });
-    expect(s.measurements).toEqual(["waist", "hip"]);
+    expect(s.measurements).toEqual(["hip"]);
     expect(s.personMissing).toEqual([]);
     expect(s.ranges[0].notes).toEqual([]);
     expect(s.ranges[0].sizes).toEqual(["14"]);
@@ -123,9 +118,53 @@ describe("Section 8 size examples", () => {
   });
 });
 
+describe("picking by bust or hip, with waist as a fitting note", () => {
+  it("a top is picked by bust; waist and hip are fitting notes that don't change it", () => {
+    const s = suggest({
+      chart: dressChart,
+      garmentTypes: ["top"],
+      person: [person("bust", 36), person("waist", 32), person("hip", 46)],
+    });
+    const [r] = s.ranges;
+    expect(s.measurements).toEqual(["bust"]);
+    expect(s.fittingMeasurements).toEqual(["waist", "hip"]);
+    expect(r.sizes).toEqual(["14"]);
+    expect(r.fitting).toEqual([
+      { measurementType: "waist", person: person("waist", 32), size: "18", chartText: "32 in" },
+      { measurementType: "hip", person: person("hip", 46), size: "20", chartText: "46 in" },
+    ]);
+  });
+
+  it("coats and jackets are picked by bust, like tops", () => {
+    for (const g of ["coat", "jacket"]) {
+      expect(suggest({ chart: dressChart, garmentTypes: [g], person: [person("bust", 40)] }).measurements).toEqual(["bust"]);
+    }
+  });
+
+  it("pants, skirts, and shorts are picked by hip, with waist a fitting note", () => {
+    for (const g of ["pants", "skirt", "shorts"]) {
+      const s = suggest({ chart: dressChart, garmentTypes: [g], person: [person("waist", 34), person("hip", 38)] });
+      expect(s.ranges[0].sizes).toEqual(["14"]);
+      expect(s.ranges[0].fitting).toMatchObject([{ measurementType: "waist", size: "20" }]);
+    }
+  });
+
+  it("a fitting measurement larger than every size has no size", () => {
+    const s = suggest({ chart: dressChart, garmentTypes: ["skirt"], person: [person("waist", 40), person("hip", 38)] });
+    expect(s.ranges[0].fitting).toEqual([{ measurementType: "waist", person: person("waist", 40), size: null, chartText: "34 in" }]);
+  });
+
+  it("a fitting measurement missing from the person or chart is just left out", () => {
+    const s = suggest({ chart: dressChart, garmentTypes: ["skirt"], person: [person("hip", 38)] });
+    expect(s.personMissing).toEqual([]);
+    expect(s.ranges[0].fitting).toEqual([]);
+    expect(s.ranges[0].notes).toEqual([]);
+  });
+});
+
 describe("size rules", () => {
   it("a measurement larger than every size is stated, with no suggestion from it", () => {
-    const s = suggest({ chart: dressChart, garmentTypes: ["skirt"], person: [person("waist", 28), person("hip", 50)] });
+    const s = suggest({ chart: dressChart, garmentTypes: ["dress"], person: [person("bust", 36), person("hip", 50)] });
     const [r] = s.ranges;
     expect(r.sizes).toEqual(["14"]);
     expect(r.notes).toEqual([
@@ -135,20 +174,20 @@ describe("size rules", () => {
 
   it("a blank measurement is stated and the rest still suggest a size", () => {
     const s = suggest({ chart: dressChart, garmentTypes: ["dress"], person: [person("hip", 40)] });
-    expect(s.personMissing).toEqual(["bust", "waist"]);
+    expect(s.personMissing).toEqual(["bust"]);
     expect(s.ranges[0].sizes).toEqual(["16"]);
   });
 
   it("with no measurements recorded, nothing is suggested", () => {
     const s = suggest({ chart: dressChart, garmentTypes: ["dress"], person: [] });
     expect(s.ranges[0].sizes).toEqual([]);
-    expect(s.personMissing).toEqual(["bust", "waist", "hip"]);
+    expect(s.personMissing).toEqual(["bust", "hip"]);
   });
 
   it("a measurement the chart doesn't give is stated", () => {
-    const chart = dressChart.filter((e) => e.measurement_type !== "waist");
-    const s = suggest({ chart, garmentTypes: ["pants"], person: [person("waist", 28), person("hip", 38)] });
-    expect(s.ranges[0].notes).toEqual([{ kind: "chart_missing", measurementType: "waist" }]);
+    const chart = dressChart.filter((e) => e.measurement_type !== "hip");
+    const s = suggest({ chart, garmentTypes: ["dress"], person: [person("bust", 36), person("hip", 38)] });
+    expect(s.ranges[0].notes).toEqual([{ kind: "chart_missing", measurementType: "hip" }]);
     expect(s.ranges[0].sizes).toEqual(["14"]);
   });
 
@@ -193,42 +232,44 @@ describe("size rules", () => {
   });
 
   it("names kept as printed, such as Seat, are listed and never used as hip", () => {
-    const chart = [...dressChart, row("12", "Seat", "37 in")];
-    const s = suggest({ chart, garmentTypes: ["skirt"], person: [person("waist", 26), person("hip", 36)] });
+    const chart = [...dressChart.filter((e) => e.measurement_type !== "hip"), row("12", "Seat", "37 in")];
+    const s = suggest({ chart, garmentTypes: ["skirt"], person: [person("hip", 36)] });
     expect(s.unknownNames).toEqual(["Seat"]);
-    expect(s.measurements).toEqual(["waist", "hip"]);
+    expect(s.ranges[0].notes).toEqual([{ kind: "chart_missing", measurementType: "hip" }]);
+    expect(s.ranges[0].sizes).toEqual([]);
   });
 });
 
-describe("which measurements are compared", () => {
+describe("which measurements pick the size", () => {
   const listed = (types: string[]) => new Set(types);
+  const all = listed(["high_bust", "bust", "waist", "hip", "back_waist_length"]);
 
-  it("uses only bust when the chart only gives bust", () => {
-    expect(requiredMeasurements(["top"], rules, listed(["bust", "waist", "hip"]))).toEqual(["bust"]);
+  it("uses only bust when the chart only gives bust, not high bust", () => {
+    expect(chooseMeasurements(["top"], rules, listed(["bust", "waist", "hip"]))).toEqual({ picking: ["bust"], fitting: ["waist", "hip"] });
   });
 
   it("adds high bust when the chart lists it with bust", () => {
-    expect(requiredMeasurements(["dress"], rules, listed(["high_bust", "bust", "waist", "hip"]))).toEqual([
-      "bust",
-      "waist",
-      "hip",
-      "high_bust",
-    ]);
+    expect(chooseMeasurements(["dress"], rules, all)).toEqual({ picking: ["bust", "hip", "high_bust"], fitting: ["waist"] });
     // A skirt doesn't use bust, so high bust stays out.
-    expect(requiredMeasurements(["skirt"], rules, listed(["high_bust", "bust", "waist", "hip"]))).toEqual(["waist", "hip"]);
+    expect(chooseMeasurements(["skirt"], rules, all)).toEqual({ picking: ["hip"], fitting: ["waist"] });
   });
 
-  it("a garment type the rules don't list uses the sizing measurements the chart gives", () => {
-    expect(requiredMeasurements(["jacket"], rules, listed(["bust", "waist", "hip", "back_waist_length"]))).toEqual([
-      "bust",
-      "waist",
-      "hip",
-    ]);
-    expect(requiredMeasurements([], rules, listed(["waist", "hip"]))).toEqual(["waist", "hip"]);
+  it("a jumpsuit or your own type is picked by bust, or hip with no bust", () => {
+    expect(chooseMeasurements(["jumpsuit"], rules, all)).toEqual({ picking: ["bust", "high_bust"], fitting: ["hip", "waist"] });
+    expect(chooseMeasurements(["vest"], rules, listed(["bust", "waist"]))).toEqual({ picking: ["bust"], fitting: ["waist"] });
+    expect(chooseMeasurements(["jumpsuit"], rules, listed(["waist", "hip"]))).toEqual({ picking: ["hip"], fitting: ["waist"] });
+    expect(chooseMeasurements([], rules, listed(["waist", "hip"]))).toEqual({ picking: ["hip"], fitting: ["waist"] });
   });
 
-  it("several garment types combine, such as a top and skirt pattern", () => {
-    expect(requiredMeasurements(["top", "skirt"], rules, listed(["bust", "waist", "hip"]))).toEqual(["bust", "waist", "hip"]);
+  it("fitting measurements such as back waist length never pick a size", () => {
+    expect(chooseMeasurements(["jumpsuit"], rules, listed(["back_waist_length"]))).toEqual({ picking: [], fitting: [] });
+  });
+
+  it("a top and skirt pattern is picked by bust and hip; waist is a fitting note", () => {
+    expect(chooseMeasurements(["top", "skirt"], rules, listed(["bust", "waist", "hip"]))).toEqual({
+      picking: ["bust", "hip"],
+      fitting: ["waist"],
+    });
   });
 
   it("shows high bust first, as on the measurement form", () => {
