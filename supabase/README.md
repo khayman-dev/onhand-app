@@ -39,6 +39,7 @@ Always run on `stash-dev` first. Run on `stash-live` only after the change is me
 | `migrations-projects/20261213010000_people_and_measurements.sql` | 2026-12-13 | 2026-12-13 |
 | `20261213020000_measurement_types.sql` (data only) | 2026-12-13 | 2026-12-13 |
 | `20261213030000_list_value_descriptions.sql` | 2026-12-13 | 2026-12-13 |
+| `20261213040000_measurement_type_order.sql` | 2026-12-13 | 2026-12-13 |
 
 ## Accounts
 
