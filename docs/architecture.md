@@ -101,7 +101,7 @@ Wishlist items are items with a status of wishlist (WISH-1).
 |---|---|
 | rule_sets | Matching and size rules per collection type, such as which measurements a dress uses (ARCH-3). Moved out of core configuration in Draft 3. |
 | people | Name, relationship, notes. Shared across crafts (ARCH-9). |
-| measurement_records | One dated measurement per row. New values add rows, so history is kept (MEAS-3). |
+| measurement_records | One dated measurement per row: person, measurement type from the `measurement_type` list, amount, unit, original text, and the date measured. New values add rows, so history is kept (MEAS-3). The `current_measurements` view gives each person's latest of each type. |
 | projects | Name, status, notes, photos. |
 | project_items | Items in a project, with role and planned flag (PROJ-3 to PROJ-5). |
 | project_patterns | Pattern, person, selected sizes and views, and the measurement snapshot (PROJ-12 to PROJ-15). |
