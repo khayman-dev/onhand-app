@@ -1,0 +1,73 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Button } from "@/components/Button";
+import { ErrorText } from "@/components/Field";
+import { PhotoTile } from "@/components/PhotoTile";
+import { createClient } from "@/lib/supabase/client";
+import { removeProjectItem } from "./projects";
+
+/** A row in a project: a stash item with its photo and link, or a planned one. */
+export type ProjectItemRow =
+  | { id: string; kind: "stash"; itemId: string; title: string; typeLabel: string; status: string | null; thumbnailUrl: string | null }
+  | { id: string; kind: "planned"; title: string; typeLabel: string | null };
+
+/** What's in a project. Each can be taken out; a stash item stays in the stash. */
+export function ProjectItems({ rows }: { rows: ProjectItemRow[] }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove(id: string) {
+    setBusy(id);
+    setError(null);
+    try {
+      await removeProjectItem(createClient(), id);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The item wasn't taken out.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      <ul className="flex flex-col divide-y divide-line-soft rounded-xl border border-line">
+        {rows.map((row) => (
+          <li key={row.id} className="flex items-center gap-3 px-3 py-2">
+            {row.kind === "stash" ? (
+              <Link href={`/items/${row.itemId}`} className="flex min-h-tap min-w-0 flex-1 items-center gap-3">
+                <span className="w-12 shrink-0">
+                  <PhotoTile src={row.thumbnailUrl} alt="" corners="small" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-body">{row.title}</span>
+                  <span className="block text-small text-muted">
+                    {[row.typeLabel, row.status].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+              </Link>
+            ) : (
+              <span className="flex min-h-tap min-w-0 flex-1 items-center gap-3">
+                <span className="flex aspect-square w-12 shrink-0 items-center justify-center rounded-lg border border-dashed border-line text-caption text-subtle">
+                  To buy
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-body">{row.title}</span>
+                  <span className="block text-small text-muted">{[row.typeLabel, "Not in your stash yet"].filter(Boolean).join(" · ")}</span>
+                </span>
+              </span>
+            )}
+            <Button variant="quiet" size="small" onClick={() => void remove(row.id)} disabled={busy !== null} aria-label={`Take ${row.title} out of the project`}>
+              {busy === row.id ? "…" : "Take out"}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <ErrorText>{error}</ErrorText>
+    </>
+  );
+}

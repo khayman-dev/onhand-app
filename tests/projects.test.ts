@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { emptyProjectForm, plannedName, projectStatuses, statusLabel, validateProjectForm } from "@/modules/projects/projects/projects";
+
+// Projects and what's in them (PROJ-1 to PROJ-4). Sample data only (OSS-3).
+
+describe("validateProjectForm", () => {
+  it("needs a name", () => {
+    const error = { ok: false, errors: { name: "Enter a name, such as Summer dress." } };
+    expect(validateProjectForm(emptyProjectForm)).toEqual(error);
+    expect(validateProjectForm({ ...emptyProjectForm, name: "   " })).toEqual(error);
+  });
+
+  it("tidies the name and leaves blank notes out", () => {
+    expect(validateProjectForm({ name: "  Summer   dress ", status: "draft", notes: "  " })).toEqual({
+      ok: true,
+      project: { name: "Summer dress", status: "draft", notes: null },
+    });
+    expect(validateProjectForm({ name: "Linen shirt", status: "in_progress", notes: " For the trip " })).toEqual({
+      ok: true,
+      project: { name: "Linen shirt", status: "in_progress", notes: "For the trip" },
+    });
+  });
+
+  it("refuses a status the app doesn't have", () => {
+    expect(validateProjectForm({ name: "Sample", status: "lost" as never, notes: "" })).toEqual({ ok: false, errors: { form: "Choose a status." } });
+  });
+});
+
+describe("statuses", () => {
+  it("has the five project statuses, in order (PROJ-6 to PROJ-9)", () => {
+    expect(projectStatuses.map((s) => s.label)).toEqual(["Draft", "In progress", "On hold", "Completed", "Abandoned"]);
+    expect(statusLabel("on_hold")).toBe("On hold");
+  });
+});
+
+describe("plannedName", () => {
+  it("needs something typed, and tidies the spaces (PROJ-4)", () => {
+    expect(plannedName("  ")).toBeNull();
+    expect(plannedName(" Lining,  1 yd ")).toBe("Lining, 1 yd");
+  });
+});

@@ -66,8 +66,11 @@ describe("app shell", () => {
   const prepared = { projects: { collectionTypeIds: [sewing] } };
   const on = () => buildRegistry(new Set(["projects"]), prepared);
 
-  it("adds People to the navigation only when the add-on is on (MEAS-1, MOD-2)", () => {
-    expect(on().navEntries()).toEqual([{ key: "people", label: "People", href: "/people", order: 10 }]);
+  it("adds Projects and People to the navigation only when the add-on is on (PROJ-1, MEAS-1, MOD-2)", () => {
+    expect(on().navEntries()).toEqual([
+      { key: "projects", label: "Projects", href: "/projects", order: 5 },
+      { key: "people", label: "People", href: "/people", order: 10 },
+    ]);
     expect(buildRegistry(new Set(), prepared).navEntries()).toEqual([]);
   });
 
@@ -110,6 +113,11 @@ describe("add-on screens can't be reached with the add-on off (MOD-2)", () => {
     "src/app/people/[id]/measure/page.tsx",
     "src/app/people/[id]/measurements/[recordId]/page.tsx",
     "src/app/items/[id]/sizes/page.tsx",
+    "src/app/projects/page.tsx",
+    "src/app/projects/new/page.tsx",
+    "src/app/projects/[id]/page.tsx",
+    "src/app/projects/[id]/edit/page.tsx",
+    "src/app/projects/[id]/add/page.tsx",
   ];
 
   it("lists every add-on screen", () => {
@@ -117,6 +125,9 @@ describe("add-on screens can't be reached with the add-on off (MOD-2)", () => {
       ...readdirSync("src/app/people", { recursive: true, encoding: "utf8" })
         .filter((f) => f.endsWith("page.tsx"))
         .map((f) => `src/app/people/${f}`),
+      ...readdirSync("src/app/projects", { recursive: true, encoding: "utf8" })
+        .filter((f) => f.endsWith("page.tsx"))
+        .map((f) => `src/app/projects/${f}`),
       ...(existsSync("src/app/items/[id]/sizes/page.tsx") ? ["src/app/items/[id]/sizes/page.tsx"] : []),
     ];
     expect(found.sort()).toEqual([...screens].sort());
