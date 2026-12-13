@@ -13,10 +13,12 @@ import type { SpotCheck } from "@/core/capture/spotCheck";
 import { RetakeTips } from "./RetakeTips";
 import { ReviewPanel } from "./ReviewPanel";
 import { SpotCheckPanel } from "./SpotCheckPanel";
+import { WebsiteFinder } from "./WebsiteFinder";
 
 /**
  * Reads a pattern from its photos on Add an item (CAP-4). The short details
- * are reviewed before saving, like voice entry (CAP-6). The views, fabric
+ * are reviewed before saving, like voice entry (CAP-6), and the app looks
+ * for the pattern's website to confirm as its Pattern link (CAP-11). The views, fabric
  * recommendations, notions, and charts are shown as read, and the charts are
  * saved marked "not checked yet" until the spot check arrives (decision 0014).
  *
@@ -59,6 +61,9 @@ export function PatternRead({
   const [readPhotos, setReadPhotos] = useState<Blob[]>([]);
   // Charts aren't checked or edited here yet, so they start folded away.
   const [showCharts, setShowCharts] = useState(false);
+  // Counts reads, so each new read starts its own website search. A chart
+  // correction in the spot check changes the read but isn't a new one.
+  const [readNumber, setReadNumber] = useState(0);
 
   useEffect(() => onWorking(reading), [reading, onWorking]);
 
@@ -95,6 +100,7 @@ export function PatternRead({
       setFailure({ kind: "unreadable", message: "Nothing could be read from these photos." });
     } else if (outcome.ok) {
       setReadPhotos(photos);
+      setReadNumber((n) => n + 1);
       onRead(outcome.read);
       onReview(startPhotoReview(outcome.read));
     } else {
@@ -148,6 +154,8 @@ export function PatternRead({
             </div>
           )}
           <ReviewPanel review={review} onChange={onReview} onAddOwn={onAddOwn} disabled={disabled} />
+          {/* A new search for each read (CAP-11). */}
+          <WebsiteFinder key={readNumber} review={review} onReview={onReview} disabled={disabled} />
           {spotCheck && (
             <SpotCheckPanel
               check={spotCheck}
