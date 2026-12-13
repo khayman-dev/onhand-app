@@ -13,12 +13,20 @@ import { preparePhoto, type PreparedPhoto } from "@/core/capture/preparePhoto";
 import { saveRoughRecord, type ItemTypeOption } from "@/core/capture/saveRoughRecord";
 import { discardPendingAudio, keepPendingAudio } from "@/core/voice/pendingAudio";
 import { chartAttributes, combineDetails, conflicts, type Choice } from "@/core/capture/patternRead";
-import { chartChecks, startSpotCheck, type SpotCheck } from "@/core/capture/spotCheck";
+import { chartChecks, startSpotCheck, type ChartKey, type SpotCheck } from "@/core/capture/spotCheck";
+import {
+  chooseWebsiteValue,
+  combineWebsiteRead,
+  websiteSummary,
+  withWebsiteCharts,
+  type WebsiteChoice,
+  type WebsiteConflict,
+} from "@/core/capture/combineReads";
 import type { PatternRead as PatternReadResult } from "@/core/capture/readPattern";
 import { readReview, type Review } from "@/core/voice/review";
 import { createClient } from "@/lib/supabase/client";
 import { ChooseValues } from "./ChooseValues";
-import { PatternRead } from "./PatternRead";
+import { PatternRead, type PatternWork } from "./PatternRead";
 import { VoiceDescription } from "./VoiceDescription";
 
 // Per-device convenience only: the last item type picked, so adding several
@@ -70,8 +78,13 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
   const [photoReview, setPhotoReview] = useState<Review | null>(null);
   // The user's pick where the photos and the spoken description disagree (VOICE-7).
   const [choices, setChoices] = useState<Record<string, Choice>>({});
-  // What the pattern read is doing, which saving waits for: reading the photos or finding the website.
-  const [readingPattern, setReadingPattern] = useState<"reading" | "searching" | null>(null);
+  // What the pattern read is doing, which saving waits for: reading the photos, or finding or reading the website.
+  const [readingPattern, setReadingPattern] = useState<PatternWork>(null);
+  // From the pattern's website, once read (CAP-5): details that differ from
+  // the photos, the user's pick for each, and the charts it added.
+  const [websiteConflicts, setWebsiteConflicts] = useState<WebsiteConflict[]>([]);
+  const [websiteChoices, setWebsiteChoices] = useState<Record<string, WebsiteChoice>>({});
+  const [websiteCharts, setWebsiteCharts] = useState<ChartKey[]>([]);
   const input = useRef<HTMLInputElement>(null);
 
   // Preselect the last item type used on this device, until the user picks one.
@@ -115,10 +128,32 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
 
   const onReview = useCallback((next: Review | null) => setReview(next), []);
   const onPhotoReview = useCallback((next: Review | null) => setPhotoReview(next), []);
-  // A new read starts a new spot check.
+  // A new read starts a new spot check, and a new website search.
   const onPatternRead = useCallback((next: PatternReadResult | null) => {
     setPatternRead(next);
     setSpotCheck(next ? startSpotCheck(next.proposal.charts) : null);
+    setWebsiteConflicts([]);
+    setWebsiteChoices({});
+    setWebsiteCharts([]);
+  }, []);
+  // The read as it is now, since the website read finishes after the user may have made changes.
+  const latest = useRef({ patternRead, photoReview, spotCheck });
+  useEffect(() => {
+    latest.current = { patternRead, photoReview, spotCheck };
+  }, [patternRead, photoReview, spotCheck]);
+  // The confirmed website's read, combined with the photo read. The photos
+  // come first; the website fills in what they didn't have (CAP-5).
+  const onWebsiteRead = useCallback((websiteRead: PatternReadResult): string => {
+    const { patternRead: read, photoReview: reviewed, spotCheck: check } = latest.current;
+    if (!read || !reviewed) return "The photo read was cleared, so nothing was added.";
+    const combined = combineWebsiteRead(read, reviewed, websiteRead);
+    setPatternRead(combined.read);
+    setPhotoReview(combined.review);
+    setSpotCheck(withWebsiteCharts(check, combined.read.proposal.charts, combined.websiteCharts));
+    setWebsiteConflicts(combined.conflicts);
+    setWebsiteChoices({});
+    setWebsiteCharts(combined.websiteCharts);
+    return websiteSummary(combined);
   }, []);
   // A correction from the spot check changes the read's charts, keeping the check.
   const onChartsCorrected = useCallback((charts: PatternReadResult["proposal"]["charts"]) => {
@@ -148,7 +183,7 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
       setMessage("Check the details marked above.");
       return;
     }
-    const unchosen = valueConflicts.filter((c) => !choices[c.key]);
+    const unchosen = [...(isPattern ? websiteConflicts.filter((c) => !websiteChoices[c.key]) : []), ...valueConflicts.filter((c) => !choices[c.key])];
     if (unchosen.length > 0) {
       setMessage(`Choose which ${unchosen.map((c) => c.label.toLowerCase()).join(" and ")} to keep, under Choose one.`);
       return;
@@ -206,6 +241,9 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
     setSpotCheck(null);
     setPhotoReview(null);
     setChoices({});
+    setWebsiteConflicts([]);
+    setWebsiteChoices({});
+    setWebsiteCharts([]);
     setFailedAudio(null);
     setKept("none");
     setMessage(null);
@@ -329,6 +367,8 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
                 onReview={onPhotoReview}
                 onAddOwn={addOwn}
                 onWorking={setReadingPattern}
+                onWebsiteRead={onWebsiteRead}
+                websiteCharts={websiteCharts}
                 disabled={step === "saving"}
               />
             </section>
@@ -355,9 +395,32 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
           </section>
 
 
+          {isPattern && websiteConflicts.length > 0 && (
+            <ChooseValues
+              conflicts={websiteConflicts.map((c) => ({ key: c.key, label: c.label, values: { photo: c.photo, website: c.website } }))}
+              sources={[
+                ["photo", "From the photos"],
+                ["website", "From the website"],
+              ]}
+              intro="The photos and the pattern's website"
+              choices={websiteChoices}
+              onChoose={(key, choice) => {
+                setWebsiteChoices((current) => ({ ...current, [key]: choice }));
+                const conflict = websiteConflicts.find((c) => c.key === key);
+                if (conflict) setPhotoReview((current) => (current ? chooseWebsiteValue(current, conflict, choice) : current));
+              }}
+              disabled={step === "saving"}
+            />
+          )}
+
           {valueConflicts.length > 0 && (
             <ChooseValues
-              conflicts={valueConflicts}
+              conflicts={valueConflicts.map((c) => ({ key: c.key, label: c.label, values: { photo: c.photo, voice: c.voice } }))}
+              sources={[
+                ["photo", "From the photos"],
+                ["voice", "What you said"],
+              ]}
+              intro="The photos and what you said"
               choices={choices}
               onChoose={(key, choice) => setChoices((current) => ({ ...current, [key]: choice }))}
               disabled={step === "saving"}
@@ -394,7 +457,7 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
               </BackButton>
             )}
             <Button size="large" className="flex-1" onClick={onSave} disabled={!hasContent || !typeId || busy || describing || readingPattern !== null}>
-              {step === "saving" ? "Saving…" : describing ? "Interpreting recording…" : readingPattern === "reading" ? "Reading pattern…" : readingPattern === "searching" ? "Finding website…" : photos.length > 1 ? `Save with ${photos.length} photos` : "Save"}
+              {step === "saving" ? "Saving…" : describing ? "Interpreting recording…" : readingPattern === "reading" ? "Reading pattern…" : readingPattern === "searching" ? "Finding website…" : readingPattern === "website" ? "Reading website…" : photos.length > 1 ? `Save with ${photos.length} photos` : "Save"}
             </Button>
           </ActionBar>
         </>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/Button";
 import type { PatternDetails, WebsiteLink, WebsiteSearchProposal } from "@/core/ai/findPatternWebsite";
 import { findWebsite } from "@/core/capture/findWebsite";
+import { startWebsiteRead, type PatternRead } from "@/core/capture/readPattern";
 import { searchDetails, shouldFindWebsite, withPatternLink } from "@/core/capture/websiteLink";
 import type { Review } from "@/core/voice/review";
 
@@ -13,25 +14,32 @@ type State =
   | { status: "found"; proposal: WebsiteSearchProposal }
   | { status: "none"; searchedFor: string }
   | { status: "failed"; message: string }
-  | { status: "chosen"; url: string }
+  | { status: "reading"; url: string }
+  | { status: "read"; url: string; summary: string }
+  | { status: "unread"; url: string; message: string }
   | { status: "dismissed" };
 
 /**
  * After a photo read, looks for the pattern's website from its brand, name,
  * and number, and asks the user to confirm the page (CAP-11, decision 0018).
- * The confirmed page becomes the Pattern link in the review (CAP-5). One per
- * read: the screen gives it a new key for each read.
+ * The confirmed page becomes the Pattern link in the review (CAP-5), and is
+ * then read so the screen can fill in what the photos didn't have. If it
+ * can't be read, the link stays and the photo read carries on (CAP-7). One
+ * per read: the screen gives it a new key for each read.
  */
 export function WebsiteFinder({
   review,
   onReview,
-  onSearching,
+  onWorking,
+  onWebsiteRead,
   disabled,
 }: {
   review: Review;
   onReview: (review: Review) => void;
-  /** Told while a search runs, so saving waits for it. */
-  onSearching: (searching: boolean) => void;
+  /** Told while a search or read runs, so saving waits for it. */
+  onWorking: (working: "searching" | "website" | null) => void;
+  /** The confirmed page's read. Returns what it added, in words, to show here. */
+  onWebsiteRead: (read: PatternRead) => string;
   disabled: boolean;
 }) {
   // Searched once, as soon as the read is in, with the details it found.
@@ -54,15 +62,24 @@ export function WebsiteFinder({
     if (first) void run(first);
   }, [first]);
 
-  const searching = state.status === "searching";
+  const working = state.status === "searching" ? "searching" : state.status === "reading" ? "website" : null;
   useEffect(() => {
-    onSearching(searching);
-    return () => onSearching(false);
-  }, [searching, onSearching]);
+    onWorking(working);
+    return () => onWorking(null);
+  }, [working, onWorking]);
 
   function choose(link: WebsiteLink) {
-    onReview(withPatternLink(review, link.url));
-    setState({ status: "chosen", url: link.url });
+    const next = withPatternLink(review, link.url);
+    onReview(next);
+    void readWebsite(String(next.values.pattern_link ?? link.url));
+  }
+
+  // Reads the confirmed page (CAP-5). The link stays whatever happens.
+  async function readWebsite(url: string) {
+    setState({ status: "reading", url });
+    const outcome = await startWebsiteRead(url);
+    if (outcome.ok) setState({ status: "read", url, summary: onWebsiteRead(outcome.read) });
+    else setState({ status: "unread", url, message: outcome.failure.message });
   }
 
   // The details as they are now, for searching again after a correction.
@@ -78,21 +95,32 @@ export function WebsiteFinder({
     case "dismissed":
       return null;
     case "searching":
-      // Easy to see, so it's clear there's something to wait for.
+      return <Waiting title="Looking for the pattern's website…" note="This can take up to a minute. Save waits until it's done." />;
+    case "reading":
       return (
-        <div className="flex flex-col gap-1 rounded-xl border border-line p-4" role="status" aria-live="polite">
-          <p className="flex items-center gap-2 text-body font-medium">
-            <span aria-hidden className="size-3 shrink-0 animate-pulse rounded-full bg-primary" />
-            Looking for the pattern&apos;s website…
-          </p>
-          <p className="text-small text-muted">This can take up to a minute. Save waits until it&apos;s done.</p>
+        <Waiting
+          title="Reading the pattern's website…"
+          note="This can take a minute or two, and keeps going even if your phone sleeps. Save waits until it's done."
+        />
+      );
+    case "read":
+      return (
+        <div className="flex flex-col gap-1 rounded-xl border border-line p-4" role="status">
+          <h3 className="text-body font-medium">Website read</h3>
+          <p className="text-small">{state.summary}</p>
+          <p className="text-small text-subtle">It&apos;s saved as the Pattern link above. You can change it there.</p>
         </div>
       );
-    case "chosen":
+    case "unread":
       return (
-        <p className="text-small text-subtle">
-          The pattern&apos;s website is set as its Pattern link above. You can change it there.
-        </p>
+        <div className="flex flex-col items-start gap-1">
+          <p className="text-small text-subtle">
+            {state.message} The website is still saved as the Pattern link, and the details from the photos are kept.
+          </p>
+          <Button variant="quiet" size="small" onClick={() => readWebsite(state.url)} disabled={disabled}>
+            Read the website again
+          </Button>
+        </div>
       );
     case "none":
       return (
@@ -129,6 +157,19 @@ export function WebsiteFinder({
       );
     }
   }
+}
+
+/** Easy to see, so it's clear there's something to wait for. */
+function Waiting({ title, note }: { title: string; note: string }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-xl border border-line p-4" role="status" aria-live="polite">
+      <p className="flex items-center gap-2 text-body font-medium">
+        <span aria-hidden className="size-3 shrink-0 animate-pulse rounded-full bg-primary" />
+        {title}
+      </p>
+      <p className="text-small text-muted">{note}</p>
+    </div>
+  );
 }
 
 function LinkChoice({
