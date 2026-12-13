@@ -16,8 +16,8 @@ const remember = (job: string | null) => {
 };
 
 /** A pattern's web address in, everything read out. Nothing is saved. */
-export function WebsiteTest() {
-  const [url, setUrl] = useState("");
+export function WebsiteTest({ initialUrl = "" }: { initialUrl?: string }) {
+  const [url, setUrl] = useState(initialUrl);
   const [state, setState] = useState<"idle" | "reading">("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);

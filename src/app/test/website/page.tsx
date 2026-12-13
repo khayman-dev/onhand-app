@@ -14,8 +14,10 @@ export const metadata: Metadata = {
  * web address and see everything the app reads from the page and its chart
  * PDFs. Nothing is saved. Previews and local runs only, never the live app.
  */
-export default function WebsiteTestPage() {
+export default async function WebsiteTestPage({ searchParams }: PageProps<"/test/website">) {
   if (process.env.NEXT_PUBLIC_VERCEL_ENV === "production") notFound();
+  // From the website search test: the page it found, ready to read.
+  const url = (await searchParams).url;
   return (
     <Screen width="wide">
       <ScreenHeader leading={<BackButton fallbackHref="/" />} />
@@ -24,7 +26,7 @@ export default function WebsiteTestPage() {
         Paste a pattern&apos;s web address. The app shows what it reads from the page and any size or fabric chart it
         links to, so you can compare it with the website. Nothing is saved. This page is only on previews.
       </p>
-      <WebsiteTest />
+      <WebsiteTest initialUrl={typeof url === "string" ? url : ""} />
     </Screen>
   );
 }
