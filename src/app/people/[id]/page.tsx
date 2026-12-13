@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -74,20 +75,27 @@ async function Person({ params }: { params: PageProps<"/people/[id]">["params"] 
 
       <section className="flex flex-col gap-2">
         <h2 className="text-label text-muted">Current measurements</h2>
+        {rows.length > 0 && <p className="text-caption text-subtle">Tap one to correct or delete it.</p>}
         {rows.length === 0 ? (
           <p className="text-small text-muted">None yet. Record a set, all taken on one day.</p>
         ) : (
-          <dl className="divide-y divide-line-soft rounded-xl border border-line">
+          <ul className="divide-y divide-line-soft rounded-xl border border-line">
             {rows.map((m) => (
-              <div key={m.measurementType} className="flex items-baseline justify-between gap-3 px-4 py-2.5">
-                <dt className="text-body">{label(m.measurementType)}</dt>
-                <dd className="text-right">
-                  <span className="text-body font-medium">{m.originalText}</span>
-                  <span className="block text-caption text-subtle">{shownDate(m.measuredOn)}</span>
-                </dd>
-              </div>
+              // Tap to correct or delete it.
+              <li key={m.measurementType}>
+                <Link
+                  href={`/people/${person.id}/measurements/${m.id}`}
+                  className="flex items-baseline justify-between gap-3 px-4 py-2.5"
+                >
+                  <span className="min-w-0 break-words text-body">{label(m.measurementType)}</span>
+                  <span className="shrink-0 text-right">
+                    <span className="text-body font-medium">{m.originalText}</span>
+                    <span className="block text-caption text-subtle">{shownDate(m.measuredOn)}</span>
+                  </span>
+                </Link>
+              </li>
             ))}
-          </dl>
+          </ul>
         )}
       </section>
     </>

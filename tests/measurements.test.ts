@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readMeasurementForm, shownDate, today, usualUnit, type CurrentMeasurement } from "@/modules/projects/people/measurements";
+import { readMeasurementForm, shownDate, splitNameAndValue, today, usualUnit, type CurrentMeasurement } from "@/modules/projects/people/measurements";
 
 // Recording a person's dated measurements (MEAS-2, MEAS-3). Sample data only (OSS-3).
 
@@ -42,7 +42,7 @@ describe("readMeasurementForm", () => {
 });
 
 describe("helpers", () => {
-  const m = (unit: string): CurrentMeasurement => ({ measurementType: "bust", amount: 1, unit, originalText: "", measuredOn: "2026-01-01" });
+  const m = (unit: string): CurrentMeasurement => ({ id: "1", measurementType: "bust", amount: 1, unit, originalText: "", measuredOn: "2026-01-01" });
 
   it("starts the form in the unit most measurements are in", () => {
     expect(usualUnit([])).toBe("in");
@@ -53,5 +53,18 @@ describe("helpers", () => {
   it("writes dates like a person would", () => {
     expect(shownDate("2025-02-12")).toBe("Feb 12, 2025");
     expect(today(new Date(2026, 11, 3))).toBe("2026-12-03");
+  });
+});
+
+describe("splitNameAndValue", () => {
+  it("splits a value typed after a new measurement's name", () => {
+    expect(splitNameAndValue("Crotch length back 20.5")).toEqual({ name: "Crotch length back", value: "20.5" });
+    expect(splitNameAndValue("Upper arm  10 1/2 in")).toEqual({ name: "Upper arm", value: "10 1/2 in" });
+    expect(splitNameAndValue("Waist to hip 22 cm")).toEqual({ name: "Waist to hip", value: "22 cm" });
+  });
+
+  it("leaves a name with no value as it is", () => {
+    expect(splitNameAndValue(" Back crotch length ")).toEqual({ name: "Back crotch length", value: "" });
+    expect(splitNameAndValue("20.5")).toEqual({ name: "20.5", value: "" });
   });
 });

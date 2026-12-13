@@ -17,6 +17,8 @@ export const measurementTypeListKey = "measurement_type";
 
 /** A person's current measurement of one type. */
 export type CurrentMeasurement = {
+  /** The record's id, to change or delete it. */
+  id: string;
   measurementType: string;
   amount: number;
   unit: string;
@@ -95,6 +97,17 @@ export function readMeasurementForm(
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, records };
 }
 
+/**
+ * A new measurement's name as typed, with any value typed after it split
+ * off: "Crotch length back 20.5" → name "Crotch length back", value "20.5".
+ */
+export function splitNameAndValue(typed: string): { name: string; value: string } {
+  const text = typed.trim().replace(/\s+/g, " ");
+  const match = /^(.*?[^\d\s])\s+(\d[\d\s.,/½¼¾⅛⅜⅝⅞-]*(?:\s*(?:in|inch|inches|cm|mm|m|"|”))?)$/i.exec(text);
+  if (!match) return { name: text, value: "" };
+  return { name: match[1].trim(), value: match[2].trim() };
+}
+
 /** The unit most of a person's current measurements are in, for the form to start with. */
 export function usualUnit(current: CurrentMeasurement[]): BodyUnit {
   const cm = current.filter((m) => m.unit === "cm" || m.unit === "mm").length;
@@ -105,10 +118,11 @@ export function usualUnit(current: CurrentMeasurement[]): BodyUnit {
 export async function listCurrentMeasurements(supabase: SupabaseClient, personId: string): Promise<CurrentMeasurement[]> {
   const { data, error } = await supabase
     .from("current_measurements")
-    .select("measurement_type, amount, unit, original_text, measured_on")
+    .select("id, measurement_type, amount, unit, original_text, measured_on")
     .eq("person_id", personId);
   if (error) throw new Error(`Could not load measurements: ${error.message}`);
   return (data ?? []).map((row) => ({
+    id: row.id,
     measurementType: row.measurement_type,
     amount: Number(row.amount),
     unit: row.unit,
@@ -122,6 +136,47 @@ export async function addMeasurements(supabase: SupabaseClient, personId: string
   if (records.length === 0) return;
   const { error } = await supabase.from("measurement_records").insert(records.map((r) => ({ ...r, person_id: personId })));
   if (error) throw new Error(`The measurements weren't saved: ${error.message}`);
+}
+
+/** One of a person's measurement records, or null if there's none with that id. */
+export async function getMeasurement(
+  supabase: SupabaseClient,
+  personId: string,
+  id: string,
+): Promise<CurrentMeasurement | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { data, error } = await supabase
+    .from("measurement_records")
+    .select("id, measurement_type, amount, unit, original_text, measured_on")
+    .eq("person_id", personId)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load the measurement: ${error.message}`);
+  if (!data) return null;
+  return {
+    id: data.id,
+    measurementType: data.measurement_type,
+    amount: Number(data.amount),
+    unit: data.unit,
+    originalText: data.original_text,
+    measuredOn: data.measured_on,
+  };
+}
+
+/** Corrects a record's value or date. A correction changes the record; it doesn't add one. */
+export async function updateMeasurement(
+  supabase: SupabaseClient,
+  id: string,
+  record: Pick<NewMeasurement, "amount" | "unit" | "original_text" | "measured_on">,
+): Promise<void> {
+  const { error } = await supabase.from("measurement_records").update(record).eq("id", id);
+  if (error) throw new Error(`The changes weren't saved: ${error.message}`);
+}
+
+/** Deletes one record. The one before it, if any, becomes current. */
+export async function deleteMeasurement(supabase: SupabaseClient, id: string): Promise<void> {
+  const { error } = await supabase.from("measurement_records").delete().eq("id", id);
+  if (error) throw new Error(`The measurement wasn't deleted: ${error.message}`);
 }
 
 /** "2026-02-12" → "Feb 12, 2026". */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ActionBar } from "@/components/ActionBar";
 import { Button, ButtonLink } from "@/components/Button";
 import { ErrorText, Field, TextInput } from "@/components/Field";
@@ -14,6 +14,7 @@ import {
   measurementTypeListKey,
   readMeasurementForm,
   shownDate,
+  splitNameAndValue,
   today,
   type BodyUnit,
   type CurrentMeasurement,
@@ -48,6 +49,14 @@ export function MeasurementForm({
   const [newType, setNewType] = useState("");
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  // The type just added, whose value box gets the cursor.
+  const [justAdded, setJustAdded] = useState<string | null>(null);
+  useEffect(() => {
+    if (!justAdded) return;
+    const box = document.getElementById(`m-${justAdded}`);
+    box?.scrollIntoView({ block: "center", behavior: "smooth" });
+    box?.focus();
+  }, [justAdded]);
 
   const currentOf = (type: string) => current.find((m) => m.measurementType === type);
 
@@ -55,9 +64,13 @@ export function MeasurementForm({
     setAdding(true);
     setAddError(null);
     try {
-      const added = await addOwnListValue(createClient(), measurementTypeListKey, newType, null, types);
+      // A value typed after the name goes in the new type's box, not its name.
+      const { name, value } = splitNameAndValue(newType);
+      const added = await addOwnListValue(createClient(), measurementTypeListKey, name, null, types);
       setTypes((list) => (list.some((t) => t.id === added.id) ? list : [...list, added]));
+      if (value) setValues((v) => ({ ...v, [added.value]: value }));
       setNewType("");
+      setJustAdded(added.value);
     } catch (error) {
       setAddError(error instanceof Error ? error.message : "The measurement wasn't added.");
     }
@@ -104,6 +117,9 @@ export function MeasurementForm({
           value={unit === "cm" || unit === "mm" || unit === "m" ? "cm" : "in"}
           onChange={setUnit}
         />
+        <p className="text-small text-muted">
+          Type a number, such as {unit === "cm" ? "90 or 90.5" : "35 1/2 or 35.5"}. Add a unit to use a different one.
+        </p>
       </div>
 
       <ul className="flex flex-col gap-4">
@@ -133,7 +149,6 @@ export function MeasurementForm({
                   autoComplete="off"
                   value={values[t.value] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [t.value]: e.target.value }))}
-                  placeholder={unit === "cm" ? "Such as 90" : "Such as 35 1/2"}
                   aria-invalid={errors[t.value] ? true : undefined}
                 />
               </Field>
@@ -143,9 +158,14 @@ export function MeasurementForm({
       </ul>
 
       <div className="flex flex-col gap-2 border-t border-line-soft pt-4">
-        <Field label="Add your own measurement" htmlFor="new-type" error={addError}>
+        <Field
+          label="Add your own measurement"
+          htmlFor="new-type"
+          hint="Type its name, then Add. It's added to the list above, where you fill in its value."
+          error={addError}
+        >
           <div className="flex gap-2">
-            <TextInput id="new-type" value={newType} onChange={(e) => setNewType(e.target.value)} placeholder="Such as Upper arm length" />
+            <TextInput id="new-type" value={newType} onChange={(e) => setNewType(e.target.value)} placeholder="Name, such as Back crotch length" aria-label="New measurement name" />
             <Button variant="secondary" onClick={addType} disabled={adding || newType.trim() === ""}>
               {adding ? "Adding…" : "Add"}
             </Button>
