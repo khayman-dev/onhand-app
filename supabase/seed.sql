@@ -256,15 +256,16 @@ cross join (values
   ('relationship', true, 'client', 'Client', 5),
   ('relationship', true, 'other',  'Other',  6),
 
-  -- Measurement types (MEAS-2, shared across crafts)
-  ('measurement_type', true, 'neck',                    'Neck',                    1),
-  ('measurement_type', true, 'high_bust',               'High bust',               2),
-  ('measurement_type', true, 'bust',                    'Full bust',               3),
-  ('measurement_type', true, 'underbust',               'Underbust',               4),
-  ('measurement_type', true, 'chest',                   'Chest',                   5),
-  ('measurement_type', true, 'waist',                   'Waist',                   6),
-  ('measurement_type', true, 'high_hip',                'High hip',                7),
-  ('measurement_type', true, 'hip',                     'Full hip',                8),
+  -- Measurement types (MEAS-2, shared across crafts). The most common first:
+  -- the ones most patterns use to choose a size (product owner, 2026-12-13).
+  ('measurement_type', true, 'high_bust',               'High bust',               1),
+  ('measurement_type', true, 'bust',                    'Full bust',               2),
+  ('measurement_type', true, 'waist',                   'Waist',                   3),
+  ('measurement_type', true, 'hip',                     'Full hip',                4),
+  ('measurement_type', true, 'neck',                    'Neck',                    5),
+  ('measurement_type', true, 'underbust',               'Underbust',               6),
+  ('measurement_type', true, 'chest',                   'Chest',                   7),
+  ('measurement_type', true, 'high_hip',                'High hip',                8),
   ('measurement_type', true, 'thigh',                   'Thigh',                   9),
   ('measurement_type', true, 'knee',                    'Knee',                    10),
   ('measurement_type', true, 'calf',                    'Calf',                    11),

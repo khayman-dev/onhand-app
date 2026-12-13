@@ -29,7 +29,8 @@ export async function addOwnListValue(
   supabase: SupabaseClient,
   listKey: string,
   label: string,
-  collectionTypeId: string,
+  /** Null for a list shared across crafts, such as measurement types. */
+  collectionTypeId: string | null,
   existing: ListValue[],
 ): Promise<ListValue> {
   const clean = label.trim().replace(/\s+/g, " ");
@@ -51,4 +52,19 @@ export async function addOwnListValue(
     .single();
   if (error) throw new Error(`"${clean}" wasn't added: ${error.message}`);
   return { id: data.id, listKey, value, label: clean, isOwn: true };
+}
+
+/**
+ * Renames one of the user's own list values. The stored value stays the
+ * same, so everything saved with it keeps it. Starting values can't be
+ * renamed: row-level security allows only the user's own rows.
+ */
+export async function renameOwnListValue(supabase: SupabaseClient, id: string, label: string, existing: ListValue[]): Promise<string> {
+  const clean = label.trim().replace(/\s+/g, " ");
+  if (clean === "") throw new Error("Type a name.");
+  const other = findByLabel(existing.filter((v) => v.id !== id), clean);
+  if (other) throw new Error(`"${other.label}" is already in the list.`);
+  const { error } = await supabase.from("list_values").update({ label: clean }).eq("id", id);
+  if (error) throw new Error(`The name wasn't changed: ${error.message}`);
+  return clean;
 }

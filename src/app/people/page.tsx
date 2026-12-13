@@ -50,7 +50,7 @@ async function People() {
         <ul className="flex flex-col divide-y divide-line-soft rounded-xl border border-line">
           {people.map((p) => (
             <li key={p.id}>
-              <Link href={`/people/${p.id}/edit`} className="flex min-h-tap items-center justify-between gap-3 px-4 py-3">
+              <Link href={`/people/${p.id}`} className="flex min-h-tap items-center justify-between gap-3 px-4 py-3">
                 <span className="truncate text-body font-medium">{p.name}</span>
                 {p.relationship && <span className="shrink-0 text-small text-muted">{relationship(p.relationship)}</span>}
               </Link>
