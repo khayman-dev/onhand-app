@@ -1,4 +1,5 @@
 import type { PatternDetails } from "@/core/ai/findPatternWebsite";
+import type { SleeveCharts } from "@/core/ai/readPatternSleeve";
 import { searchTerms } from "@/core/ai/findPatternWebsite";
 import { cleanPatternLink } from "@/core/ai/readPatternWebsite";
 import { setReviewValue, type Review } from "@/core/voice/review";
@@ -25,6 +26,16 @@ export function searchDetails(review: Review): PatternDetails | null {
 /** Whether to look for the website: the pattern type has a Pattern link, the review has none yet, and there's enough to search with. */
 export function shouldFindWebsite(review: Review): boolean {
   return review.definitions.some((d) => d.key === "pattern_link") && text(review, "pattern_link") === null && searchDetails(review) !== null;
+}
+
+/**
+ * Whether to look for the website without being asked: only when the photos
+ * are missing the yardage chart or the body measurement chart. With both,
+ * the photos have what's needed, so the search waits for a tap (product
+ * owner, 2026-12-13).
+ */
+export function searchOnItsOwn(review: Review, charts: SleeveCharts): boolean {
+  return shouldFindWebsite(review) && (charts.yardage_chart.length === 0 || charts.body_measurement_chart.length === 0);
 }
 
 /**

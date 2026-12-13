@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AttributeDefinition } from "@/core/attributes/types";
-import { searchDetails, shouldFindWebsite, withPatternLink } from "@/core/capture/websiteLink";
+import type { SleeveCharts } from "@/core/ai/readPatternSleeve";
+import { searchDetails, searchOnItsOwn, shouldFindWebsite, withPatternLink } from "@/core/capture/websiteLink";
 import { readReview, startPhotoReview } from "@/core/voice/review";
 
 // Finding a pattern's website after a photo read on Add an item (CAP-11,
@@ -76,5 +77,33 @@ describe("withPatternLink", () => {
     expect(second.keys).toEqual(["brand", "pattern_link"]);
     expect(second.values.pattern_link).toBe("https://patterns.example.com/b");
     expect(withPatternLink(first, "not a link")).toBe(first);
+  });
+});
+
+describe("searchOnItsOwn", () => {
+  const charts = (yardage: number, body: number) =>
+    ({
+      views: [],
+      yardage_chart: Array(yardage).fill({}),
+      body_measurement_chart: Array(body).fill({}),
+      finished_measurements: [],
+      fabric_recommendations: [],
+      notions_required: [],
+    }) as unknown as SleeveCharts;
+  const details = review({ brand: "Sample Patterns", pattern_name: "Hansie" });
+
+  it("searches when the photos are missing the yardage or body measurement chart", () => {
+    expect(searchOnItsOwn(details, charts(0, 0))).toBe(true);
+    expect(searchOnItsOwn(details, charts(3, 0))).toBe(true);
+    expect(searchOnItsOwn(details, charts(0, 3))).toBe(true);
+  });
+
+  it("waits for a tap when the photos have both", () => {
+    expect(searchOnItsOwn(details, charts(3, 3))).toBe(false);
+    expect(shouldFindWebsite(details)).toBe(true);
+  });
+
+  it("never searches when there's nothing to search with", () => {
+    expect(searchOnItsOwn(review({ brand: "Sample Patterns" }), charts(0, 0))).toBe(false);
   });
 });

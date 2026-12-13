@@ -46,6 +46,12 @@ describe("consistencyFlags (decision 0014)", () => {
       { index: 0, why: "This row has no amount for size 14" },
     ]);
   });
+
+  it("doesn't flag a row for a size group such as 6-22 that another chart has, and lets a group cover its sizes", () => {
+    const order = ["6", "8", "10", "12", "14", "6-14"];
+    expect(consistencyFlags("yardage_chart", good45, order)).toEqual([]);
+    expect(consistencyFlags("yardage_chart", [yard("6-14", "3 yd")], order)).toEqual([]);
+  });
 });
 
 describe("pickSpotEntry", () => {

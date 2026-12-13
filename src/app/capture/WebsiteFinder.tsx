@@ -5,11 +5,12 @@ import { Button } from "@/components/Button";
 import type { PatternDetails, WebsiteLink, WebsiteSearchProposal } from "@/core/ai/findPatternWebsite";
 import { findWebsite } from "@/core/capture/findWebsite";
 import { startWebsiteRead, type PatternRead } from "@/core/capture/readPattern";
-import { searchDetails, shouldFindWebsite, withPatternLink } from "@/core/capture/websiteLink";
+import { searchDetails, searchOnItsOwn, shouldFindWebsite, withPatternLink } from "@/core/capture/websiteLink";
 import type { Review } from "@/core/voice/review";
 
 type State =
   | { status: "off" }
+  | { status: "offered" }
   | { status: "searching" }
   | { status: "found"; proposal: WebsiteSearchProposal }
   | { status: "none"; searchedFor: string }
@@ -25,16 +26,21 @@ type State =
  * The confirmed page becomes the Pattern link in the review (CAP-5), and is
  * then read so the screen can fill in what the photos didn't have. If it
  * can't be read, the link stays and the photo read carries on (CAP-7). One
- * per read: the screen gives it a new key for each read.
+ * per read: the screen gives it a new key for each read. When the photos
+ * already have the yardage and body measurement charts, it doesn't search
+ * on its own but offers a button instead.
  */
 export function WebsiteFinder({
   review,
   onReview,
   onWorking,
   onWebsiteRead,
+  charts,
   disabled,
 }: {
   review: Review;
+  /** The photo read's charts, to decide whether to search on its own. */
+  charts: PatternRead["proposal"]["charts"];
   onReview: (review: Review) => void;
   /** Told while a search or read runs, so saving waits for it. */
   onWorking: (working: "searching" | "website" | null) => void;
@@ -42,9 +48,12 @@ export function WebsiteFinder({
   onWebsiteRead: (read: PatternRead) => string;
   disabled: boolean;
 }) {
-  // Searched once, as soon as the read is in, with the details it found.
-  const [first] = useState<PatternDetails | null>(() => (shouldFindWebsite(review) ? searchDetails(review) : null));
-  const [state, setState] = useState<State>(first ? { status: "searching" } : { status: "off" });
+  // Searched once, as soon as the read is in, with the details it found,
+  // unless the photos already have the charts.
+  const [first] = useState<PatternDetails | null>(() => (searchOnItsOwn(review, charts) ? searchDetails(review) : null));
+  const [state, setState] = useState<State>(() =>
+    first ? { status: "searching" } : shouldFindWebsite(review) ? { status: "offered" } : { status: "off" },
+  );
 
   async function search(details: PatternDetails) {
     setState({ status: "searching" });
@@ -94,6 +103,18 @@ export function WebsiteFinder({
     case "off":
     case "dismissed":
       return null;
+    case "offered":
+      // The photos have the charts, so finding the website is up to the user.
+      return now ? (
+        <div className="flex flex-col items-start gap-1">
+          <Button variant="secondary" size="small" onClick={() => search(now)} disabled={disabled}>
+            Find the pattern&apos;s website
+          </Button>
+          <p className="text-small text-subtle">
+            The photos have the charts. Find the website only if you want it saved as the Pattern link.
+          </p>
+        </div>
+      ) : null;
     case "searching":
       return <Waiting title="Looking for the pattern's website…" note="This can take up to a minute. Save waits until it's done." />;
     case "reading":
