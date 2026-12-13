@@ -257,31 +257,60 @@ cross join (values
   ('relationship', true, 'other',  'Other',  6),
 
   -- Measurement types (MEAS-2, shared across crafts)
-  ('measurement_type', true, 'bust',        'Bust',        1),
-  ('measurement_type', true, 'high_bust',   'High bust',   2),
-  ('measurement_type', true, 'chest',       'Chest',       3),
-  ('measurement_type', true, 'waist',       'Waist',       4),
-  ('measurement_type', true, 'hip',         'Hip',         5),
-  ('measurement_type', true, 'height',      'Height',      6),
-  ('measurement_type', true, 'inseam',      'Inseam',      7),
-  ('measurement_type', true, 'underbust',   'Underbust',   8),
-  ('measurement_type', true, 'neck',        'Neck',        9),
-  ('measurement_type', true, 'shoulder',    'Shoulder',    10),
-  ('measurement_type', true, 'arm_length',  'Arm length',  11),
-  ('measurement_type', true, 'back_length', 'Back length', 12),
-  ('measurement_type', true, 'thigh',       'Thigh',       13)
+  ('measurement_type', true, 'neck',                    'Neck',                    1),
+  ('measurement_type', true, 'high_bust',               'High bust',               2),
+  ('measurement_type', true, 'bust',                    'Full bust',               3),
+  ('measurement_type', true, 'underbust',               'Underbust',               4),
+  ('measurement_type', true, 'chest',                   'Chest',                   5),
+  ('measurement_type', true, 'waist',                   'Waist',                   6),
+  ('measurement_type', true, 'high_hip',                'High hip',                7),
+  ('measurement_type', true, 'hip',                     'Full hip',                8),
+  ('measurement_type', true, 'thigh',                   'Thigh',                   9),
+  ('measurement_type', true, 'knee',                    'Knee',                    10),
+  ('measurement_type', true, 'calf',                    'Calf',                    11),
+  ('measurement_type', true, 'ankle',                   'Ankle',                   12),
+  ('measurement_type', true, 'bicep',                   'Bicep',                   13),
+  ('measurement_type', true, 'elbow',                   'Elbow',                   14),
+  ('measurement_type', true, 'wrist',                   'Wrist',                   15),
+  ('measurement_type', true, 'shoulder',                'Shoulder width',          16),
+  ('measurement_type', true, 'across_front_shoulders',  'Across front shoulders',  17),
+  ('measurement_type', true, 'front_width',             'Front width',             18),
+  ('measurement_type', true, 'cross_back_width',        'Cross back width',        19),
+  ('measurement_type', true, 'front_bust_width',        'Front bust width',        20),
+  ('measurement_type', true, 'back_bust_width',         'Back bust width',         21),
+  ('measurement_type', true, 'apex_to_apex',            'Apex to apex',            22),
+  ('measurement_type', true, 'neck_to_shoulder',        'Neck to shoulder',        23),
+  ('measurement_type', true, 'shoulder_to_bust_point',  'Shoulder to bust point',  24),
+  ('measurement_type', true, 'front_waist_length',      'Front waist length',      25),
+  ('measurement_type', true, 'back_length',             'Back waist length',       26),
+  ('measurement_type', true, 'hip_depth',               'Hip depth',               27),
+  ('measurement_type', true, 'arm_length',              'Arm length',              28),
+  ('measurement_type', true, 'shoulder_to_elbow',       'Shoulder to elbow',       29),
+  ('measurement_type', true, 'elbow_to_wrist',          'Elbow to wrist',          30),
+  ('measurement_type', true, 'crotch_depth',            'Crotch depth',            31),
+  ('measurement_type', true, 'crotch_length',           'Crotch length',           32),
+  ('measurement_type', true, 'inseam',                  'Inseam',                  33),
+  ('measurement_type', true, 'outseam',                 'Outseam',                 34),
+  ('measurement_type', true, 'waist_to_knee',           'Waist to knee',           35),
+  ('measurement_type', true, 'waist_to_calf',           'Waist to calf',           36),
+  ('measurement_type', true, 'waist_to_ankle',          'Waist to ankle',          37),
+  ('measurement_type', true, 'waist_to_floor',          'Waist to floor',          38),
+  ('measurement_type', true, 'height',                  'Height',                  39)
 ) as v (list_key, shared, value, label, sort_order)
 where c.key = 'sewing'
 on conflict on constraint list_values_unique do nothing;
 
--- Other names for measurement types, matched when reading pattern charts
--- (product owner, 2026-12-07). Back-neck to waist and Back waist length stay
--- as printed.
-update public.list_values set aliases = array['Hips']
-  where list_key = 'measurement_type' and value = 'hip' and user_id is null;
-update public.list_values set aliases = array['Full bust', 'Full Bust/Chest']
+-- Other names for measurement types, matched when reading pattern charts.
+-- Only the measurements that pick a pattern size have them: bust, high bust,
+-- waist, and hip (product owner, 2026-12-13). Fitting measurements match only
+-- their exact label; any other name, such as "Seat", stays as printed.
+update public.list_values set aliases = array['Bust', 'Bust girth', 'Full Bust/Chest']
   where list_key = 'measurement_type' and value = 'bust' and user_id is null;
-update public.list_values set aliases = array['High Bust/Chest']
+update public.list_values set aliases = array['High bust girth', 'High Bust/Chest']
   where list_key = 'measurement_type' and value = 'high_bust' and user_id is null;
+update public.list_values set aliases = array['Waist girth']
+  where list_key = 'measurement_type' and value = 'waist' and user_id is null;
+update public.list_values set aliases = array['Hip', 'Hips', 'Hip girth']
+  where list_key = 'measurement_type' and value = 'hip' and user_id is null;
 
 commit;

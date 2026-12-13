@@ -23,7 +23,7 @@ create table public.people (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   name text not null,
-  -- How the user describes them, such as "Me" or "Daughter". Free text.
+  -- A value from the core relationship list, such as "self" or "child".
   relationship text,
   notes text,
   created_at timestamptz not null default now(),
