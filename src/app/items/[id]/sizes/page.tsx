@@ -82,6 +82,7 @@ async function PatternSizes({ params }: { params: PageProps<"/items/[id]/sizes">
           chart={chart}
           chartNotChecked={saved?.marks.body_measurement_chart === "not_checked"}
           garmentTypes={garmentTypes}
+          garmentLabels={(lists.garment_type ?? []).map((t) => ({ value: t.value, label: t.label }))}
           types={(lists[measurementTypeListKey] ?? []).map((t) => ({ value: t.value, label: t.label }))}
           rules={rules}
           patternSizes={yardageSizes.length > 0 ? yardageSizes : listedSizes}

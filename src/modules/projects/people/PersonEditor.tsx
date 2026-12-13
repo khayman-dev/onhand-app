@@ -26,10 +26,13 @@ export function PersonEditor({
   personId,
   initial,
   relationships,
+  otherNames,
 }: {
   personId?: string;
   initial: PersonForm;
   relationships: ListValue[];
+  /** The account's other people's names, which this one can't repeat. */
+  otherNames: string[];
 }) {
   const router = useRouter();
   const [form, setForm] = useState<PersonForm>(initial);
@@ -46,7 +49,7 @@ export function PersonEditor({
 
   async function onSave(event: FormEvent) {
     event.preventDefault();
-    const result = validatePersonForm(form);
+    const result = validatePersonForm(form, otherNames);
     if (!result.ok) {
       setErrors(result.errors);
       return;

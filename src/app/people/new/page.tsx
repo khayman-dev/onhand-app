@@ -5,7 +5,7 @@ import { Screen, ScreenHeader } from "@/components/Screen";
 import { brand } from "@/config/brand";
 import { getLists } from "@/core/attributes/load";
 import { PersonEditor } from "@/modules/projects/people/PersonEditor";
-import { emptyPersonForm, relationshipListKey } from "@/modules/projects/people/people";
+import { emptyPersonForm, listPeople, relationshipListKey } from "@/modules/projects/people/people";
 import { createClient } from "@/lib/supabase/server";
 import { requireProjectsAddon } from "../access";
 
@@ -29,7 +29,14 @@ async function Editor() {
   await connection();
   const supabase = await createClient();
   await requireProjectsAddon(supabase);
-  const lists = await getLists(supabase, [relationshipListKey], null);
+  const [lists, people] = await Promise.all([getLists(supabase, [relationshipListKey], null), listPeople(supabase)]);
   // A new key on every visit gives a fresh form (Next.js keeps screens you leave).
-  return <PersonEditor key={crypto.randomUUID()} initial={emptyPersonForm} relationships={lists[relationshipListKey] ?? []} />;
+  return (
+    <PersonEditor
+      key={crypto.randomUUID()}
+      initial={emptyPersonForm}
+      relationships={lists[relationshipListKey] ?? []}
+      otherNames={people.map((p) => p.name)}
+    />
+  );
 }
