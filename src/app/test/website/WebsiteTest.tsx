@@ -29,6 +29,12 @@ export function WebsiteTest() {
     setState("idle");
   }
 
+  // An address from the website search test (/test/find), ready to read.
+  useEffect(() => {
+    const given = new URLSearchParams(window.location.search).get("url");
+    if (given) queueMicrotask(() => setUrl(given));
+  }, []);
+
   // A read started before the phone reloaded the page is picked up again.
   useEffect(() => {
     let job: string | null = null;

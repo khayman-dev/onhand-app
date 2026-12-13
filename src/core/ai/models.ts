@@ -17,3 +17,6 @@ export const sleeveEffort = "high" as const;
 
 /** Fetching a pattern's website and its chart PDFs is simple, so it thinks least. The read that follows uses sleeveEffort. */
 export const fetchEffort = "low" as const;
+
+/** Finding a pattern's website takes a little judgment, such as telling 3185 from 3185-BONUS. */
+export const searchEffort = "medium" as const;

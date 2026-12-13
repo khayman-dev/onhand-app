@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { aiModels, extractionEffort, fetchEffort, sleeveEffort } from "./models";
+import { aiModels, extractionEffort, fetchEffort, searchEffort, sleeveEffort } from "./models";
 import { AiServiceError, assertServer, requireKey } from "./errors";
 
 /**
@@ -175,6 +175,80 @@ export function collectFetches(
       kind: source.type === "base64" ? "pdf" : "text",
       data: source.data,
     });
+  }
+}
+
+export type SearchRequest = {
+  /** Instructions for what to search for and how to answer. */
+  system: string;
+  /** The request, such as the pattern's brand, name, and number. */
+  input: string;
+  /** The most searches one request runs. */
+  maxSearches: number;
+};
+
+export type SearchResult = {
+  /** Every page the searches found, in the order found. */
+  results: { url: string; title: string }[];
+  /** Searches that failed, by error code. */
+  failures: string[];
+  /** What the model answered when it was done, such as a list of links. */
+  answer: string;
+};
+
+/**
+ * Searches the web with the Claude API's web search tool, on the provider's
+ * side (decision 0018). The answer is plain text: search citations don't go
+ * with structured output, so the caller reads the answer's lines itself.
+ */
+export async function searchWithClaude(request: SearchRequest): Promise<SearchResult> {
+  const tool: Anthropic.Beta.BetaWebSearchTool20260318 = {
+    type: "web_search_20260318",
+    name: "web_search",
+    max_uses: request.maxSearches,
+    // Results come back as blocks here, so the links can be checked against them.
+    allowed_callers: ["direct"],
+  };
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: request.input }];
+  const result: SearchResult = { results: [], failures: [], answer: "" };
+
+  // A long turn can pause; send it back to continue, a few times at most.
+  for (let turn = 0; turn < 4; turn++) {
+    let response: Anthropic.Beta.BetaMessage;
+    try {
+      response = await getClient()
+        .beta.messages.stream({
+          model: aiModels.extraction,
+          max_tokens: 16000,
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          output_config: { effort: searchEffort },
+          system: request.system,
+          tools: [tool],
+          messages,
+        })
+        .finalMessage();
+    } catch (error) {
+      throw toAiError(error);
+    }
+    if (response.stop_reason === "refusal") throw new AiServiceError("unreadable", "The search couldn't be run (refusal).");
+    collectSearches(response.content, result);
+    for (const block of response.content) if (block.type === "text") result.answer += `${block.text}\n`;
+    if (response.stop_reason !== "pause_turn") break;
+    messages.push({ role: "assistant", content: response.content });
+  }
+  return result;
+}
+
+/** Adds the pages found and failed searches in a response to the result. */
+export function collectSearches(content: Anthropic.Beta.BetaContentBlock[], result: SearchResult): void {
+  for (const block of content) {
+    if (block.type !== "web_search_tool_result") continue;
+    if (!Array.isArray(block.content)) {
+      result.failures.push(block.content.error_code);
+      continue;
+    }
+    for (const found of block.content) result.results.push({ url: found.url, title: found.title });
   }
 }
 
