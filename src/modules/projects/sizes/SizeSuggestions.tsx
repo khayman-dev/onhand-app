@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Chip } from "@/components/Chip";
-import type { BodyMeasurementEntry } from "@/core/ai/readPatternSleeve";
+import type { BodyMeasurementEntry, YardageEntry } from "@/core/ai/readPatternSleeve";
+import type { PatternView } from "@/core/attributes/patternViews";
+import type { SelectedSizes } from "@/modules/projects/rules/yardage";
 import { suggestSizes, type PersonMeasurement, type SizeRules } from "@/modules/projects/rules/size";
+import { Yardage } from "./Yardage";
 import { chartSlice, comparedText, fittingText, listText, noteText, type ChartSlice } from "./explain";
 
 export type SizePerson = { id: string; name: string };
@@ -23,6 +26,10 @@ type Props = {
   rules: SizeRules;
   /** The pattern's sizes to choose from when it has no body measurement chart. */
   patternSizes: string[];
+  yardageChart: YardageEntry[];
+  views: PatternView[];
+  /** All the pattern's sizes in order, to read size groups such as "6-22" in the yardage chart. */
+  sizeOrder: string[];
 };
 
 /**
@@ -53,11 +60,15 @@ export function SizeSuggestions(props: Props) {
       ? (suggestion.pickedFor[type] ?? []).map(garmentLabel)
       : [];
 
+  const yardage = (selected: SelectedSizes[]) => (
+    <Yardage chart={props.yardageChart} views={props.views} sizeOrder={props.sizeOrder} selected={selected} />
+  );
+
   if (chart.length === 0) {
     return (
       <div className="flex flex-col gap-4">
         <p>This pattern has no body measurement chart, so the app can&rsquo;t suggest a size. Choose one yourself.</p>
-        <SizePicker key="none" groups={[{ range: null, sizes: props.patternSizes, suggested: [] }]} />
+        <SizePicker key="none" groups={[{ range: null, sizes: props.patternSizes, suggested: [] }]} after={yardage} />
       </div>
     );
   }
@@ -183,6 +194,7 @@ export function SizeSuggestions(props: Props) {
               sizes: chartSizes(chart, r.range),
               suggested: r.sizes,
             }))}
+            after={yardage}
           />
         </>
       )}
@@ -262,7 +274,8 @@ function ChartPart({
 type Group = { range: string | null; sizes: string[]; suggested: string[] };
 
 /** The sizes to make: the suggested ones start selected, and any can be changed (SIZE-3). */
-function SizePicker({ groups }: { groups: Group[] }) {
+/** The sizes to make, then `after`, such as the yardage, given the sizes selected. */
+function SizePicker({ groups, after }: { groups: Group[]; after: (selected: SelectedSizes[]) => ReactNode }) {
   const [selected, setSelected] = useState<Record<string, string[]>>(() =>
     Object.fromEntries(groups.map((g) => [g.range ?? "", g.suggested])),
   );
@@ -273,34 +286,38 @@ function SizePicker({ groups }: { groups: Group[] }) {
       return { ...s, [range]: now.includes(size) ? now.filter((x) => x !== size) : [...now, size] };
     });
 
+  const chosen = groups.map((g) => ({ range: g.range, sizes: g.sizes.filter((s) => (selected[g.range ?? ""] ?? []).includes(s)) }));
   return (
-    <section className="flex flex-col gap-2 border-t border-line-soft pt-4">
-      <h2 className="text-label text-muted">Sizes to make</h2>
-      <p className="text-caption text-subtle">
-        {groups.some((g) => g.suggested.length > 0) ? "Suggested sizes are selected. " : ""}Tap a size to change.
-        Projects will keep your choice; for now it isn&rsquo;t saved.
-      </p>
-      {groups.map((g) => (
-        <div key={g.range ?? ""} className="flex flex-col gap-1">
-          {g.range && <p className="text-small text-muted">Sizes {g.range}</p>}
-          <div className="flex flex-wrap gap-2" role="group" aria-label={g.range ? `Sizes ${g.range}` : "Sizes"}>
-            {g.sizes.map((size) => {
-              const range = g.range ?? "";
-              return (
-                <Chip
-                  key={size}
-                  kind="checkbox"
-                  selected={(selected[range] ?? []).includes(size)}
-                  onClick={() => toggle(range, size)}
-                >
-                  {size}
-                </Chip>
-              );
-            })}
+    <>
+      <section className="flex flex-col gap-2 border-t border-line-soft pt-4">
+        <h2 className="text-label text-muted">Sizes to make</h2>
+        <p className="text-caption text-subtle">
+          {groups.some((g) => g.suggested.length > 0) ? "Suggested sizes are selected. " : ""}Tap a size to change.
+          Projects will keep your choice; for now it isn&rsquo;t saved.
+        </p>
+        {groups.map((g) => (
+          <div key={g.range ?? ""} className="flex flex-col gap-1">
+            {g.range && <p className="text-small text-muted">Sizes {g.range}</p>}
+            <div className="flex flex-wrap gap-2" role="group" aria-label={g.range ? `Sizes ${g.range}` : "Sizes"}>
+              {g.sizes.map((size) => {
+                const range = g.range ?? "";
+                return (
+                  <Chip
+                    key={size}
+                    kind="checkbox"
+                    selected={(selected[range] ?? []).includes(size)}
+                    onClick={() => toggle(range, size)}
+                  >
+                    {size}
+                  </Chip>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
-    </section>
+        ))}
+      </section>
+      {after(chosen)}
+    </>
   );
 }
 
