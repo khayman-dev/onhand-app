@@ -58,6 +58,11 @@ describe("app shell", () => {
   it("uses the add-on key stored in account_addons", () => {
     expect(projectsAddon.key).toBe("projects");
   });
+
+  it("adds People to the navigation only when the add-on is on (MEAS-1, MOD-2)", () => {
+    expect(buildRegistry(new Set(["projects"])).navEntries()).toEqual([{ key: "people", label: "People", href: "/people", order: 10 }]);
+    expect(buildRegistry(new Set()).navEntries()).toEqual([]);
+  });
 });
 
 describe("extension registry", () => {

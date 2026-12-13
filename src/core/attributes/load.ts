@@ -30,7 +30,8 @@ export async function getAttributeDefinitions(
 export async function getLists(
   supabase: SupabaseClient,
   listKeys: string[],
-  collectionTypeId: string,
+  /** Null for lists shared across crafts only, such as relationship. */
+  collectionTypeId: string | null,
 ): Promise<Lists> {
   const lists: Lists = Object.fromEntries(listKeys.map((k) => [k, []]));
   if (listKeys.length === 0) return lists;
@@ -38,7 +39,7 @@ export async function getLists(
     .from("list_values")
     .select("id, list_key, value, label, aliases, sort_order, user_id, collection_type_id")
     .in("list_key", listKeys)
-    .or(`collection_type_id.is.null,collection_type_id.eq.${collectionTypeId}`)
+    .or(collectionTypeId ? `collection_type_id.is.null,collection_type_id.eq.${collectionTypeId}` : "collection_type_id.is.null")
     .order("sort_order")
     .order("label");
   if (error) throw new Error(`Could not load lists: ${error.message}`);
