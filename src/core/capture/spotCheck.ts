@@ -1,5 +1,5 @@
 import type { BodyMeasurementEntry, FinishedMeasurementEntry, SleeveCharts, YardageEntry } from "@/core/ai/readPatternSleeve";
-import { sizeOrder, sizesInRange } from "@/core/attributes/chartGrid";
+import { groupSizes, sizeOrder, sizesInRange } from "@/core/attributes/chartGrid";
 import { parseChartAmount } from "@/core/units/parse";
 import type { ChartCheck } from "./patternRead";
 
@@ -89,8 +89,11 @@ export function consistencyFlags(chart: ChartKey, entries: AnyEntry[], sizes: st
   if (chart === "yardage_chart") {
     for (const indexes of rows.values()) {
       const has = new Set(indexes.map((i) => entries[i].size));
+      // A size group such as "6-22" covers its sizes, and a row with all of
+      // a group's sizes doesn't need the group.
+      for (const size of [...has]) for (const s of groupSizes(size, sizes) ?? []) has.add(s);
       const expected = sizesInRange(entries[indexes[0]].size_range, entries, sizes);
-      const missing = expected.filter((s) => !has.has(s));
+      const missing = expected.filter((s) => !has.has(s) && !groupSizes(s, sizes)?.every((g) => has.has(g)));
       if (missing.length > 0 && missing.length < expected.length && !flags.has(indexes[0])) {
         flags.set(indexes[0], `This row has no amount for size ${missing.join(", ")}`);
       }

@@ -174,7 +174,11 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source
   const options = (listKey: string | null) =>
     (lists[listKey ?? ""] ?? []).map((v) => `${v.value} (${v.label})`).join(", ");
   const lines = simple.map((d) =>
-    d.dataType === "list" ? `- ${d.key} (${d.label}): one of ${options(d.listKey)}` : `- ${d.key} (${d.label})`,
+    d.dataType !== "list"
+      ? `- ${d.key} (${d.label})`
+      : d.isMultiValue
+        ? `- ${d.key} (${d.label}): every one that applies, separated by commas, from ${options(d.listKey)}`
+        : `- ${d.key} (${d.label}): one of ${options(d.listKey)}`,
   );
   return [
     introFor[source],
@@ -185,7 +189,7 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source
     "For a list detail, use the option code. For sizes, write the sizes printed, separated by commas, such as \"6, 8, 10, 12\".",
     "",
     "Charts. Read every row and every column, for every size, including the first size column. The charts of one pattern usually cover the same sizes:",
-    "- views: each view or version, with its label (such as \"A\") and a short name or description.",
+    "- views: each view or version, with its label (such as \"A\") and a short name or description. A pattern can hold several garments, such as a jacket, top, dress, skirt, and pants, each its own view. Find every view in the pattern's description and in the yardage chart's headings, such as \"JACKET A\" or \"SKIRT D\", not only in the labels on the front photos.",
     "- yardage_chart: one entry per material, view, fabric width, and size.",
     "  - How these charts are laid out: the sizes run across the top. Under each view there is one row of amounts per fabric width, and the width is printed once at the start of its row, such as 45\" or 60\". Every amount in that row belongs to that width. A view usually has two or more rows, one per width, so most sizes have two or more amounts. Give each its own entry with its row's width. Never leave fabric_width empty when the row starts with a width.",
     "  - If a later view's rows have no width printed, they use the widths of the rows above, in the same order.",
@@ -193,6 +197,7 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source
     "  - Some charts give one amount for a group of sizes, such as \"00-6\" or \"8-16\". Give one entry per group, with size written as printed, such as \"00-6\".",
     "  - Read every row down to the bottom of the chart, including optional materials, facings, and interfacing rows, and lines under the chart with an amount, such as \"optional for sleeve head: 1/4 yard of fine mesh tulle\". Write \"(optional)\" after the material when the chart says it's optional, such as \"Alternate fabric for facings (optional)\".",
     "  - An amount can be a length in inches, such as 28\" of 22\" wide interfacing: write amount 28 and unit in.",
+    "  - When the chart has a heading for each garment, such as \"JACKET A\", \"TOP B\", and \"DRESS C\", read the rows under every heading, all the way down, not only the first garment's.",
     "  - Every view in the views list usually has an amount. Check the whole chart, including single lines between and under the rows, before leaving a view out.",
     "  - material: what the rows are for, as printed in the chart's headings, such as \"Fabric\", \"Contrast\", \"Lining\", or \"Fusible interfacing\". Use \"Fabric\" for the main fabric.",
     "  - view: only the view's label, such as \"A\" or \"A, B\". Never put the material in view. Use an empty string if the chart has no views.",

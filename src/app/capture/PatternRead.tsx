@@ -127,7 +127,8 @@ export function PatternRead({
     <div className="flex min-w-0 flex-col gap-3">
       {!read || readPhotos.length !== photos.length || photos.some((p, i) => p !== readPhotos[i]) ? (
         <>
-          <Button variant="secondary" size="large" fullWidth onClick={readPattern} disabled={disabled || reading}>
+          {/* The main button until there's a read, so Save isn't the obvious next step. */}
+          <Button variant={read ? "secondary" : "primary"} size="large" fullWidth onClick={readPattern} disabled={disabled || reading}>
             {reading ? "Reading the pattern…" : read ? "Read again with these photos" : "Read the pattern"}
           </Button>
           <p className="text-small text-subtle" role={reading ? "status" : undefined}>

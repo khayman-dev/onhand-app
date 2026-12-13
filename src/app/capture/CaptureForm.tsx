@@ -162,6 +162,8 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
   const isPattern = itemTypes.find((t) => t.id === typeId)?.key === "pattern";
   // Details the photos and the spoken description give differently (VOICE-7).
   const valueConflicts = isPattern && photoReview && review ? conflicts(photoReview, review) : [];
+  // Pattern photos not read yet: reading is the next step, and saving is the shortcut.
+  const unread = isPattern && photos.length > 0 && patternRead === null;
 
   // Adds the user's own list value straight away (STASH-3), as the edit screen does.
   async function addOwn(listKey: string, label: string): Promise<ListValue> {
@@ -456,8 +458,8 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
                 Cancel
               </BackButton>
             )}
-            <Button size="large" className="flex-1" onClick={onSave} disabled={!hasContent || !typeId || busy || describing || readingPattern !== null}>
-              {step === "saving" ? "Saving…" : describing ? "Interpreting recording…" : readingPattern === "reading" ? "Reading pattern…" : readingPattern === "searching" ? "Finding website…" : readingPattern === "website" ? "Reading website…" : photos.length > 1 ? `Save with ${photos.length} photos` : "Save"}
+            <Button size="large" variant={unread ? "secondary" : "primary"} className="flex-1" onClick={onSave} disabled={!hasContent || !typeId || busy || describing || readingPattern !== null}>
+              {step === "saving" ? "Saving…" : describing ? "Interpreting recording…" : readingPattern === "reading" ? "Reading pattern…" : readingPattern === "searching" ? "Finding website…" : readingPattern === "website" ? "Reading website…" : unread ? "Save without reading" : photos.length > 1 ? `Save with ${photos.length} photos` : "Save"}
             </Button>
           </ActionBar>
         </>

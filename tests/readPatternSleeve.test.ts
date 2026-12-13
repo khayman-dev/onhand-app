@@ -193,6 +193,9 @@ describe("readPatternSleeveWith", () => {
     expect(prompt).toContain("Skip size conversion tables");
     expect(prompt).toContain("printed again as an example");
     expect(prompt).toContain("Never change it to a similar measurement");
+    // Garment type takes several, as on Vogue-style sleeves with a jacket, top, dress, skirt, and pants.
+    expect(prompt).toContain("- garment_type (Garment type): every one that applies, separated by commas, from dress (Dress)");
+    expect(prompt).toContain("read the rows under every heading");
     const keys = (sleeveSchema(simple) as { properties: { values: { items: { properties: { key: { enum: string[] } } } } } }).properties.values.items.properties.key.enum;
     expect(keys).toEqual(["brand", "pattern_number", "garment_type", "sizes"]);
   });

@@ -61,6 +61,18 @@ export function sizeOrder(...charts: { size: string }[][]): string[] {
 }
 
 /**
+ * The sizes a size group such as "6-22" or "00-6" covers, when both ends are
+ * sizes in the chart's order. Null for a single size.
+ */
+export function groupSizes(size: string, sizes: string[]): string[] | null {
+  const ends = size.split(/\s*[-–]\s*/);
+  if (ends.length !== 2) return null;
+  const from = sizes.indexOf(ends[0]);
+  const to = sizes.indexOf(ends[1]);
+  return from >= 0 && to > from ? sizes.slice(from, to + 1) : null;
+}
+
+/**
  * The sizes in one size range of a chart, such as Seamwork's 12-30, in the
  * chart's size order: from the first to the last size its entries have, so a
  * size missing in between still gets a column. With no range, all the sizes.
