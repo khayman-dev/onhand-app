@@ -15,6 +15,13 @@ export const projectsAddon: Addon = {
   register(points) {
     // The people you sew for and their measurements (M4, MEAS-1).
     points.addNavEntry({ key: "people", label: "People", href: "/people", order: 10 });
+    // Sizes suggested for a person from a pattern's body measurement chart (M4, SIZE-1).
+    points.addItemAction({
+      key: "sizes",
+      label: "Sizes for a person",
+      itemTypes: ["pattern"],
+      href: (itemId) => `/items/${itemId}/sizes`,
+    });
     // M5 adds projects, the allocated status, panels, and actions.
   },
 };

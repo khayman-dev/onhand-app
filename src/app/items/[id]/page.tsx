@@ -88,6 +88,7 @@ async function ItemDetailView({ params }: { params: PageProps<"/items/[id]">["pa
     return [d.label, shown, d.dataType === "url" && typeof raw === "string" ? raw : null];
   });
 
+  const actions = type ? registry.itemActions(type.key) : [];
   const acquired = formatDateAcquired(item.dateAcquired, item.dateAcquiredPrecision);
   const rows: [string, string | null, string | null][] = [
     ...attributeRows,
@@ -153,6 +154,17 @@ async function ItemDetailView({ params }: { params: PageProps<"/items/[id]">["pa
         </dl>
       )}
       {item.notes && <p className="whitespace-pre-line">{item.notes}</p>}
+
+      {/* Actions add-ons offer for this type, such as sizes for a person on a pattern. None in the core. */}
+      {actions.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {actions.map((a) => (
+            <ButtonLink key={a.key} href={a.href(item.id)} variant="secondary" fullWidth>
+              {a.label}
+            </ButtonLink>
+          ))}
+        </div>
+      )}
 
       {patternCharts && (
         <>

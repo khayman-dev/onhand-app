@@ -103,6 +103,11 @@ export type SizeSuggestion =
       measurements: string[];
       /** Measurements shown as fitting notes, in the order shown. */
       fittingMeasurements: string[];
+      /**
+       * The garment types each measurement picks the size for, such as bust:
+       * jacket and top on a wardrobe pattern. Empty for no garment type.
+       */
+      pickedFor: Record<string, string[]>;
       /** Needed measurements the person has no current record of. */
       personMissing: string[];
       /** Measurement names on the chart the app doesn't know, such as "Seat", kept as printed. */
@@ -164,7 +169,7 @@ export function suggestSizes(input: SizeInput): SizeSuggestion {
     return { range, sizes, compared, notes, fitting };
   });
 
-  return { result: "suggested", ranges, measurements, fittingMeasurements, personMissing, unknownNames };
+  return { result: "suggested", ranges, measurements, fittingMeasurements, pickedFor: chosen.pickedFor, personMissing, unknownNames };
 }
 
 /**
@@ -180,26 +185,36 @@ export function chooseMeasurements(
   garmentTypes: readonly string[],
   rules: SizeRules,
   listed: ReadonlySet<string>,
-): { picking: string[]; fitting: string[] } {
+): { picking: string[]; fitting: string[]; pickedFor: Record<string, string[]> } {
   const picking = new Set<string>();
+  const pickedFor: Record<string, string[]> = {};
+  const pick = (m: string, g: string | null) => {
+    picking.add(m);
+    const list = (pickedFor[m] ??= []);
+    if (g !== null && !list.includes(g)) list.push(g);
+  };
   const fitting = new Set<string>();
   const types = garmentTypes.length > 0 ? garmentTypes : [null];
   for (const g of types) {
     const known = g !== null && rules.byGarmentType[g];
     if (known) {
-      for (const m of rules.byGarmentType[g]) picking.add(m);
+      for (const m of rules.byGarmentType[g]) pick(m, g);
       for (const m of rules.fittingByGarmentType[g] ?? []) if (listed.has(m)) fitting.add(m);
     } else {
       const inChart = rules.otherGarmentTypes.filter((m) => listed.has(m));
-      if (inChart.length > 0) picking.add(inChart[0]);
+      if (inChart.length > 0) pick(inChart[0], g);
       for (const m of inChart.slice(1)) fitting.add(m);
     }
   }
   for (const m of [...picking]) {
-    for (const extra of rules.alsoWhenListed[m] ?? []) if (listed.has(extra)) picking.add(extra);
+    for (const extra of rules.alsoWhenListed[m] ?? []) {
+      if (!listed.has(extra)) continue;
+      picking.add(extra);
+      pickedFor[extra] = [...new Set([...(pickedFor[extra] ?? []), ...pickedFor[m]])];
+    }
   }
   for (const m of picking) fitting.delete(m);
-  return { picking: [...picking], fitting: [...fitting] };
+  return { picking: [...picking], fitting: [...fitting], pickedFor };
 }
 
 function shownOrder(types: string[], rules: SizeRules): string[] {

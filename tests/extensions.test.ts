@@ -63,6 +63,13 @@ describe("app shell", () => {
     expect(buildRegistry(new Set(["projects"])).navEntries()).toEqual([{ key: "people", label: "People", href: "/people", order: 10 }]);
     expect(buildRegistry(new Set()).navEntries()).toEqual([]);
   });
+
+  it("offers sizes for a person on patterns only when the add-on is on (SIZE-1, MOD-2)", () => {
+    const on = buildRegistry(new Set(["projects"]));
+    expect(on.itemActions("pattern").map((a) => [a.label, a.href("p1")])).toEqual([["Sizes for a person", "/items/p1/sizes"]]);
+    expect(on.itemActions("fabric")).toEqual([]);
+    expect(buildRegistry(new Set()).itemActions("pattern")).toEqual([]);
+  });
 });
 
 describe("extension registry", () => {

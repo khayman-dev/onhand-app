@@ -28,18 +28,36 @@ export function personForm(person: Person): PersonForm {
   return { name: person.name, relationship: person.relationship ?? "", notes: person.notes ?? "" };
 }
 
-/** Checks the form. A name is needed; relationship and notes are optional. */
+/** A name as compared for duplicates: spaces and capitals don't count, so "Kim" and " kim" are the same. */
+export function nameKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/** What's said when a name is already used. */
+export function duplicateNameError(name: string): string {
+  return `You already have someone called ${name.trim()}. Use a different name, such as adding an initial.`;
+}
+
+/**
+ * Checks the form. A name is needed, and it can't be one of `otherNames`,
+ * the account's other people; relationship and notes are optional.
+ */
 export function validatePersonForm(
   form: PersonForm,
+  otherNames: readonly string[] = [],
 ): { ok: true; person: Omit<Person, "id"> } | { ok: false; errors: PersonFormErrors } {
-  const name = form.name.trim();
+  const name = form.name.trim().replace(/\s+/g, " ");
   if (name === "") return { ok: false, errors: { name: "Enter a name." } };
+  if (otherNames.some((n) => nameKey(n) === nameKey(name))) return { ok: false, errors: { name: duplicateNameError(name) } };
   const relationship = form.relationship.trim();
   const notes = form.notes.trim();
   return { ok: true, person: { name, relationship: relationship || null, notes: notes || null } };
 }
 
 const columns = "id, name, relationship, notes";
+
+/** Postgres's code for a broken unique rule, here two people with the same name. */
+const uniqueViolation = "23505";
 
 /** The account's people, by name. */
 export async function listPeople(supabase: SupabaseClient): Promise<Person[]> {
@@ -58,12 +76,14 @@ export async function getPerson(supabase: SupabaseClient, id: string): Promise<P
 
 export async function addPerson(supabase: SupabaseClient, person: Omit<Person, "id">): Promise<string> {
   const { data, error } = await supabase.from("people").insert(person).select("id").single();
+  if (error?.code === uniqueViolation) throw new Error(duplicateNameError(person.name));
   if (error) throw new Error(`The person wasn't added: ${error.message}`);
   return (data as { id: string }).id;
 }
 
 export async function updatePerson(supabase: SupabaseClient, id: string, person: Omit<Person, "id">): Promise<void> {
   const { error } = await supabase.from("people").update(person).eq("id", id);
+  if (error?.code === uniqueViolation) throw new Error(duplicateNameError(person.name));
   if (error) throw new Error(`The changes weren't saved: ${error.message}`);
 }
 

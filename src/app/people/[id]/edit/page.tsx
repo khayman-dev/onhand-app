@@ -6,7 +6,7 @@ import { Screen, ScreenHeader } from "@/components/Screen";
 import { brand } from "@/config/brand";
 import { getLists } from "@/core/attributes/load";
 import { PersonEditor } from "@/modules/projects/people/PersonEditor";
-import { getPerson, personForm, relationshipListKey } from "@/modules/projects/people/people";
+import { getPerson, listPeople, personForm, relationshipListKey } from "@/modules/projects/people/people";
 import { createClient } from "@/lib/supabase/server";
 import { requireProjectsAddon } from "../../access";
 
@@ -31,7 +31,11 @@ async function Editor({ params }: { params: PageProps<"/people/[id]/edit">["para
   await connection();
   const supabase = await createClient();
   await requireProjectsAddon(supabase);
-  const [person, lists] = await Promise.all([getPerson(supabase, id), getLists(supabase, [relationshipListKey], null)]);
+  const [person, lists, people] = await Promise.all([
+    getPerson(supabase, id),
+    getLists(supabase, [relationshipListKey], null),
+    listPeople(supabase),
+  ]);
   if (!person) notFound();
   return (
     <PersonEditor
@@ -39,6 +43,7 @@ async function Editor({ params }: { params: PageProps<"/people/[id]/edit">["para
       personId={person.id}
       initial={personForm(person)}
       relationships={lists[relationshipListKey] ?? []}
+      otherNames={people.filter((p) => p.id !== person.id).map((p) => p.name)}
     />
   );
 }
