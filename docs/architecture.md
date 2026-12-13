@@ -267,7 +267,7 @@ VOICE-7 (show both values when a spoken description and a photo read disagree) m
 
 **M3b (added 2026-12-07 by the product owner, decision 0018):** pattern websites come before the rest of M4. The conversion module, the first part of M4, is already done.
 
-Adding a pattern from a pasted link moved out of M3b to Later on 2026-12-13, by the product owner (decision 0019). M3b still reads websites, reached from a photo (CAP-11).
+Adding a pattern from a pasted link moved out of M3b to Later on 2026-12-13, by the product owner (decision 0019). M3b still reads websites, reached from a photo (CAP-11). M3b was done on 2026-12-13.
 
 **Order (changed 2026-11-29 by the product owner, decision 0017):** M0 to M3 (the alpha), then M8a (the core goes public), then M4 and M5 (the add-on), then M7 (the beta), then M8b (the add-on goes public). M6 and the P2 requirements fit in where they're useful; offline search is wanted before the beta.
 
