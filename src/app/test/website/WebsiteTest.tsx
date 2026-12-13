@@ -16,8 +16,8 @@ const remember = (job: string | null) => {
 };
 
 /** A pattern's web address in, everything read out. Nothing is saved. */
-export function WebsiteTest({ initialUrl = "" }: { initialUrl?: string }) {
-  const [url, setUrl] = useState(initialUrl);
+export function WebsiteTest() {
+  const [url, setUrl] = useState("");
   const [state, setState] = useState<"idle" | "reading">("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -28,6 +28,12 @@ export function WebsiteTest({ initialUrl = "" }: { initialUrl?: string }) {
     else setMessage(outcome.failure.message);
     setState("idle");
   }
+
+  // An address from the website search test (/test/find), ready to read.
+  useEffect(() => {
+    const given = new URLSearchParams(window.location.search).get("url");
+    if (given) queueMicrotask(() => setUrl(given));
+  }, []);
 
   // A read started before the phone reloaded the page is picked up again.
   useEffect(() => {
