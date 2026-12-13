@@ -18,6 +18,8 @@ export type ListValue = {
   isOwn: boolean;
   /** Other names that mean this value, such as "Hips" for Hip. Used when reading pattern charts. */
   aliases?: string[];
+  /** A short description, such as how to take a body measurement. */
+  description?: string | null;
 };
 
 /** Lists by list key, in display order. */

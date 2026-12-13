@@ -29,7 +29,8 @@ export async function addOwnListValue(
   supabase: SupabaseClient,
   listKey: string,
   label: string,
-  collectionTypeId: string,
+  /** Null for a list shared across crafts, such as measurement types. */
+  collectionTypeId: string | null,
   existing: ListValue[],
 ): Promise<ListValue> {
   const clean = label.trim().replace(/\s+/g, " ");

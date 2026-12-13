@@ -54,9 +54,10 @@ export function PersonEditor({
     setErrors({});
     setBusy("saving");
     try {
+      // Then to their page, where measurements are recorded.
+      const id = personId ?? (await addPerson(createClient(), result.person));
       if (personId) await updatePerson(createClient(), personId, result.person);
-      else await addPerson(createClient(), result.person);
-      router.replace("/people");
+      router.replace(`/people/${id}`);
       router.refresh();
     } catch (error) {
       setErrors({ form: error instanceof Error ? error.message : "The person wasn't saved." });
@@ -141,7 +142,7 @@ export function PersonEditor({
 
       {/* Save stays in thumb reach while the form scrolls (MOB-3). */}
       <ActionBar>
-        <ButtonLink href="/people" variant="secondary" size="large">
+        <ButtonLink href={personId ? `/people/${personId}` : "/people"} variant="secondary" size="large">
           Cancel
         </ButtonLink>
         <Button type="submit" size="large" className="flex-1" disabled={busy !== null}>
