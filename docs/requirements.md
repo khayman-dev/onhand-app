@@ -24,6 +24,7 @@
 - Added CAP-11 and moved CAP-5 into the plan before M4 (2026-12-07, product owner, decision 0018): the app reads a pattern's website, including its linked size and fabric chart PDFs, and can propose the website from a photo of the pattern. Many PDF patterns have no sleeve with charts.
 - Moved adding a pattern from a pasted link to Later (2026-12-13, product owner, decision 0019). The website read stays, reached from a photo through CAP-11, so CAP-5 keeps its priority for links the app proposes and the user confirms.
 - Pattern charts with two size ranges that share sizes, such as 00-16 and 12-30, or B cup and D cup ranges, keep each entry's range label, from photos and websites. Charts with one range have no label (Section 6, 2026-12-07, product owner).
+- Size rules (Section 7B, 2026-12-13, product owner): high bust counts only when the pattern's chart lists it, and garment types the rules don't list use the sizing measurements their chart gives.
 - Changed CAP-6 (2026-11-29): pattern charts are spot-checked, not reviewed entry by entry. The user confirms one entry per chart plus any entries the app flags. Added two Section 8 examples.
 - Changed what a saved item needs (Section 6, 2026-11-29): a name, photo, attribute value, notes, or spoken description text, not only a name or photo, so an item described by voice can be saved without a photo. Items with no name show a title built from their attributes.
 
@@ -543,6 +544,8 @@ The add-on adds DATA-3 and DATA-4 for people and body measurements.
 - A size fits a measurement when the person's measurement is equal to or less than the chart value, within the tolerance in the Units of measure section.
 - When a measurement falls between two sizes, the app suggests the larger size and shows both.
 - Measurements compared depend on garment type. Tops use bust. Pants and skirts use waist and hip. Dresses use bust, waist, and hip. The user can change these rules.
+- High bust is compared along with bust only when the pattern's body measurement chart lists it. Most charts give bust alone (2026-12-13, product owner).
+- A garment type the rules don't list, such as a coat or jumpsuit, is sized by the sizing measurements its chart gives: high bust, bust, waist, and hip. Fitting measurements, such as back waist length, never pick a size (2026-12-13, product owner).
 - When measurements fit different sizes, the app selects each of those sizes. Yardage then follows the match rule for several sizes.
 - If a needed measurement is blank, or the chart has no value for it, the app states what is missing and makes its suggestion from the remaining measurements. If none remain, it makes no suggestion.
 - If a measurement is larger than every size on the chart, the app says so and makes no suggestion for that measurement.

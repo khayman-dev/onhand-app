@@ -26,7 +26,9 @@ cross join (values
       "pants": ["waist", "hip"],
       "skirt": ["waist", "hip"],
       "dress": ["bust", "waist", "hip"]
-    }
+    },
+    "also_when_listed": {"bust": ["high_bust"]},
+    "sizing_measurements": ["high_bust", "bust", "waist", "hip"]
   }'),
   ('match', '{
     "description": "Rule-based matching (MATCH-1 to MATCH-8)",
