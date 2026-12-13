@@ -23,6 +23,7 @@ One short record per major choice. Number them in order. Never edit an accepted 
 | [0017](0017-open-source-core-after-alpha.md) | Open-source the core after the alpha, and the add-on after the beta | Accepted |
 | [0018](0018-pattern-websites.md) | Read pattern websites through the Claude API's web tools | Accepted |
 | [0019](0019-add-from-link-later.md) | Adding a pattern from a pasted link moves to Later | Accepted |
+| [0020](0020-addon-prepare-step.md) | Add-ons read what they need before they register, so they can be offered only where they have rules | Accepted |
 
 ## Template
 

@@ -88,7 +88,7 @@ async function ItemDetailView({ params }: { params: PageProps<"/items/[id]">["pa
     return [d.label, shown, d.dataType === "url" && typeof raw === "string" ? raw : null];
   });
 
-  const actions = type ? registry.itemActions(type.key) : [];
+  const actions = type ? registry.itemActions(type.key, item.collectionTypeId) : [];
   const acquired = formatDateAcquired(item.dateAcquired, item.dateAcquiredPrecision);
   const rows: [string, string | null, string | null][] = [
     ...attributeRows,

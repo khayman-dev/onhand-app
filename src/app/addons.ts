@@ -9,16 +9,28 @@ import { projectsAddon } from "@/modules/projects";
  */
 const addons: readonly Addon[] = [projectsAddon];
 
-/** A registry with only the add-ons in `enabledKeys` registered. */
-export function buildRegistry(enabledKeys: ReadonlySet<string>): Registry {
+/**
+ * A registry with only the add-ons in `enabledKeys` registered. `prepared`
+ * holds what each add-on's prepare step read, by add-on key.
+ */
+export function buildRegistry(enabledKeys: ReadonlySet<string>, prepared: Readonly<Record<string, unknown>> = {}): Registry {
   const registry = createRegistry();
   for (const addon of addons) {
-    if (enabledKeys.has(addon.key)) registry.register(addon);
+    if (enabledKeys.has(addon.key)) registry.register(addon, prepared[addon.key]);
   }
   return registry;
 }
 
 /** The registry for the signed-in account, from its `account_addons` rows. */
 export async function loadRegistry(supabase: SupabaseClient): Promise<Registry> {
-  return buildRegistry(await getEnabledAddonKeys(supabase));
+  const enabled = await getEnabledAddonKeys(supabase);
+  const prepared: Record<string, unknown> = {};
+  await Promise.all(
+    addons
+      .filter((a) => enabled.has(a.key) && a.prepare)
+      .map(async (a) => {
+        prepared[a.key] = await a.prepare!(supabase);
+      }),
+  );
+  return buildRegistry(enabled, prepared);
 }

@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ComponentType } from "react";
 import { coreStatuses, defaultStatus } from "@/core/items/status";
 
@@ -47,6 +48,11 @@ export type ItemAction = {
   label: string;
   /** Item type keys the action applies to. Leave out for every type. */
   itemTypes?: readonly string[];
+  /**
+   * Collection type ids the action applies to, such as those with size
+   * rules (MOD-3). Leave out for every collection type.
+   */
+  collectionTypeIds?: readonly string[];
   href: (itemId: string) => string;
 };
 
@@ -72,13 +78,20 @@ export type Addon = {
   key: string;
   /** Name shown to users. Can change; the key can't. */
   displayName: string;
-  register(points: ExtensionPoints): void;
+  /**
+   * Reads what the add-on needs to know before it registers, such as which
+   * collection types it's offered for (MOD-3). Runs only when the add-on is
+   * on. Its result is passed to `register`.
+   */
+  prepare?(supabase: SupabaseClient): Promise<unknown>;
+  /** `prepared` is what `prepare` returned, or undefined when there's no prepare step. */
+  register(points: ExtensionPoints, prepared?: unknown): void;
 };
 
 export type StatusOption = { value: string; label: string };
 
 export type Registry = {
-  register(addon: Addon): void;
+  register(addon: Addon, prepared?: unknown): void;
   /** Keys of the add-ons registered, which are the ones turned on. */
   addonKeys(): readonly string[];
   navEntries(): readonly NavEntry[];
@@ -92,7 +105,8 @@ export type Registry = {
    */
   displayStatus(value: string): StatusOption;
   searchFilters(): readonly SearchFilter[];
-  itemActions(itemType: string): readonly ItemAction[];
+  /** Actions for an item type, in a collection type when given. */
+  itemActions(itemType: string, collectionTypeId?: string): readonly ItemAction[];
   exportSections(): readonly ExportSection[];
 };
 
@@ -111,7 +125,7 @@ export function createRegistry(): Registry {
   const statuses = (): StatusOption[] => [...coreStatuses, ...extraStatuses];
 
   return {
-    register(addon) {
+    register(addon, prepared) {
       if (addons.includes(addon.key)) {
         throw new Error(`Add-on "${addon.key}" is already registered.`);
       }
@@ -128,7 +142,7 @@ export function createRegistry(): Registry {
         addSearchFilter: (filter) => filters.push(filter),
         addItemAction: (action) => actions.push(action),
         addExportSection: (section) => exports.push(section),
-      });
+      }, prepared);
     },
     addonKeys: () => [...addons],
     navEntries: () => [...nav].sort(byOrder),
@@ -142,8 +156,12 @@ export function createRegistry(): Registry {
       );
     },
     searchFilters: () => [...filters],
-    itemActions: (itemType) =>
-      actions.filter((a) => !a.itemTypes || a.itemTypes.includes(itemType)),
+    itemActions: (itemType, collectionTypeId) =>
+      actions.filter(
+        (a) =>
+          (!a.itemTypes || a.itemTypes.includes(itemType)) &&
+          (!a.collectionTypeIds || (collectionTypeId !== undefined && a.collectionTypeIds.includes(collectionTypeId))),
+      ),
     exportSections: () => [...exports],
   };
 }
