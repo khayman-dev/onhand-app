@@ -14,9 +14,10 @@ import { rowKey, type AnyEntry, type ChartKey } from "./spotCheck";
 /**
  * What names a row, as the user types it. Yardage rows use material, view,
  * width, and nap; body measurement rows use measurement; finished
- * measurement rows use view and measurement.
+ * measurement rows use view and measurement. Any row can have a size range,
+ * in a chart with two ranges.
  */
-export type RowFields = { material: string; view: string; width: string; nap: string; measurement: string };
+export type RowFields = { material: string; view: string; width: string; nap: string; measurement: string; range: string };
 
 export type DraftRow = {
   /** The row's id: its key as read, or "new-1" and so on for an added row. */
@@ -42,18 +43,19 @@ export type MeasurementNames = { label: (value: string) => string; value: (typed
 
 const plainNames: MeasurementNames = { label: (v) => v, value: (t) => t };
 
-const blankFields: RowFields = { material: "", view: "", width: "", nap: "", measurement: "" };
+const blankFields: RowFields = { material: "", view: "", width: "", nap: "", measurement: "", range: "" };
 
 function fieldsOf(chart: ChartKey, e: AnyEntry, names: MeasurementNames): RowFields {
+  const base = { ...blankFields, range: e.size_range ?? "" };
   if (chart === "yardage_chart") {
     const y = e as YardageEntry;
-    return { ...blankFields, material: y.material, view: y.view ?? "", width: y.fabric_width?.text ?? "", nap: y.nap ?? "" };
+    return { ...base, material: y.material, view: y.view ?? "", width: y.fabric_width?.text ?? "", nap: y.nap ?? "" };
   }
   if (chart === "body_measurement_chart") {
-    return { ...blankFields, measurement: names.label((e as BodyMeasurementEntry).measurement_type) };
+    return { ...base, measurement: names.label((e as BodyMeasurementEntry).measurement_type) };
   }
   const f = e as FinishedMeasurementEntry;
-  return { ...blankFields, view: f.view ?? "", measurement: f.measurement };
+  return { ...base, view: f.view ?? "", measurement: f.measurement };
 }
 
 /** The chart as a grid of cells, each holding its entry's text as printed. */
@@ -100,7 +102,8 @@ export function addRow(draft: ChartDraft): { draft: ChartDraft; id: string } {
   const added = draft.added + 1;
   const id = `new-${added}`;
   const last = draft.rows.at(-1);
-  const fields = draft.chart === "yardage_chart" && last ? { ...last.fields, width: "" } : { ...blankFields, view: "" };
+  const fields =
+    draft.chart === "yardage_chart" && last ? { ...last.fields, width: "" } : { ...blankFields, range: last?.fields.range ?? "" };
   const units = new Map<string | null, number>();
   for (const r of draft.rows) units.set(r.unit, (units.get(r.unit) ?? 0) + 1);
   const unit = [...units.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
@@ -158,18 +161,20 @@ function rowValues(
   names: MeasurementNames,
 ): { ok: true; values: Partial<AnyEntry> } | { ok: false; message: string } {
   const orNull = (t: string) => (t.trim() === "" ? null : t.trim());
+  // Undefined, not null, so a cleared range is left out when saved.
+  const size_range = fields.range.trim() || undefined;
   if (chart === "yardage_chart") {
     if (fields.material.trim() === "") return { ok: false, message: "Name what the amounts are for, such as Fabric or Lining." };
     const width = parseFabricWidth(fields.width);
     if (fields.width.trim() !== "" && !width) return { ok: false, message: `Enter a width such as 45", 44/45" or 150 cm.` };
-    const values: Partial<YardageEntry> = { material: fields.material.trim(), view: orNull(fields.view), nap: orNull(fields.nap), fabric_width: width };
+    const values: Partial<YardageEntry> = { material: fields.material.trim(), view: orNull(fields.view), nap: orNull(fields.nap), fabric_width: width, size_range };
     return { ok: true, values };
   }
   if (fields.measurement.trim() === "") return { ok: false, message: "Name the measurement, such as Bust." };
   if (chart === "body_measurement_chart") {
-    return { ok: true, values: { measurement_type: names.value(fields.measurement.trim()) } as Partial<BodyMeasurementEntry> };
+    return { ok: true, values: { measurement_type: names.value(fields.measurement.trim()), size_range } as Partial<BodyMeasurementEntry> };
   }
-  return { ok: true, values: { view: orNull(fields.view), measurement: fields.measurement.trim() } as Partial<FinishedMeasurementEntry> };
+  return { ok: true, values: { view: orNull(fields.view), measurement: fields.measurement.trim(), size_range } as Partial<FinishedMeasurementEntry> };
 }
 
 /**

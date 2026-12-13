@@ -25,7 +25,8 @@ function rowOf(entry: object): string {
           .sort(([a], [b]) => (a < b ? -1 : 1))
           .map(([k, x]) => [k, stable(x)])
       : v;
-  return JSON.stringify(stable(Object.fromEntries(Object.entries(entry).filter(([k]) => !amountFields.has(k)))));
+  // A field left undefined, such as no size range, is the same as no field.
+  return JSON.stringify(stable(Object.fromEntries(Object.entries(entry).filter(([k, v]) => !amountFields.has(k) && v !== undefined))));
 }
 
 /**
@@ -57,6 +58,18 @@ export function sizeOrder(...charts: { size: string }[][]): string[] {
     });
   }
   return order;
+}
+
+/**
+ * The sizes in one size range of a chart, such as Seamwork's 12-30, in the
+ * chart's size order: from the first to the last size its entries have, so a
+ * size missing in between still gets a column. With no range, all the sizes.
+ */
+export function sizesInRange(range: string | null | undefined, entries: { size: string; size_range?: string | null }[], sizes: string[]): string[] {
+  if (!range) return sizes;
+  const at = entries.filter((e) => e.size_range === range).map((e) => sizes.indexOf(e.size)).filter((i) => i >= 0);
+  if (at.length === 0) return [];
+  return sizes.slice(Math.min(...at), Math.max(...at) + 1);
 }
 
 const vulgar: Record<string, string> = {

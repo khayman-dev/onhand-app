@@ -28,6 +28,11 @@ export type YardageEntry = {
   /** A nap note for the row, such as "with nap", from the chart's asterisks. Null if none. */
   nap: string | null;
   fabric_width: Measurement | null;
+  /**
+   * The size range this entry is in, as printed, such as "00-16" or "D cup",
+   * when its chart has two size ranges that share sizes. Absent otherwise.
+   */
+  size_range?: string;
   amount: number;
   unit: string | null;
   original_text: string;
@@ -41,6 +46,11 @@ export type BodyMeasurementEntry = {
    * never matched to a similar measurement.
    */
   measurement_type: string;
+  /**
+   * The size range this entry is in, as printed, such as "00-16" or "D cup",
+   * when its chart has two size ranges that share sizes. Absent otherwise.
+   */
+  size_range?: string;
   /** The single amount, or the top of a range such as "84-88 cm". */
   amount: number;
   /** The bottom of a range. Null for a single amount. */
@@ -54,6 +64,11 @@ export type FinishedMeasurementEntry = {
   view: string | null;
   /** As printed, such as "Bust" or "Back length from base of neck". */
   measurement: string;
+  /**
+   * The size range this entry is in, as printed, such as "00-16" or "D cup",
+   * when its chart has two size ranges that share sizes. Absent otherwise.
+   */
+  size_range?: string;
   amount: number;
   amount_min: number | null;
   unit: string | null;
@@ -127,9 +142,9 @@ export function sleeveSchema(simple: AttributeDefinition[]): Record<string, unkn
   const base = answerSchema(simple) as { properties: Record<string, unknown>; required: string[] };
   const charts = {
     views: entry({ label: text, name: text }),
-    yardage_chart: entry({ material: text, view: text, fabric_width: text, nap: text, size: text, amount: text, unit: text }),
-    body_measurement_chart: entry({ size: text, measurement: text, amount: text, unit: text }),
-    finished_measurements: entry({ size: text, view: text, measurement: text, amount: text, unit: text }),
+    yardage_chart: entry({ material: text, view: text, fabric_width: text, nap: text, size_range: text, size: text, amount: text, unit: text }),
+    body_measurement_chart: entry({ size_range: text, size: text, measurement: text, amount: text, unit: text }),
+    finished_measurements: entry({ size_range: text, size: text, view: text, measurement: text, amount: text, unit: text }),
     fabric_recommendations: entry({ view: text, note: text }),
     notions_required: entry({ view: text, note: text }),
   };
@@ -189,6 +204,7 @@ export function sleevePrompt(simple: AttributeDefinition[], lists: Lists, source
     "- Write a decimal comma as printed, such as \"0,85\".",
     "- A unit in a chart's heading, such as \"(in CM)\", may not be the unit of every amount. Write the unit the amounts are actually in: fabric amounts such as 0,85 or 2.4 are meters or yards, never centimeters, even when the heading says cm. The cm is then the fabric width's unit, such as 140 cm.",
     "- When sizes are printed in more than one system, such as EUR, US, and UK size rows over one chart, use the first row, the pattern's own sizes, as the size in every entry.",
+    "- size_range: some charts hold two size ranges that share some sizes, such as sizes 00-16 and 12-30, or a B cup and a D cup range, often printed as two tables or two blocks of columns. In those charts, write the range's label as printed in every entry, such as \"00-16\" or \"D cup\", and read both ranges in full, even the sizes they share. If a range has no label, use its first and last size, such as \"12-30\". When a chart has one size range, use an empty string.",
     "- When a chart is printed again as an example, such as a copy with highlighted cells under \"Choosing a size\", read it only once.",
     "- body_measurement_chart: one entry per size and measurement, such as bust, waist, and hip. Write the measurement name exactly as printed, such as \"Seat\" or \"Hip - 9 in below waist\". Never change it to a similar measurement. Write amount and unit as printed, including a range such as \"84-88\". If the chart gives the unit once, such as \"(cm)\" in a heading, use it for every entry. If the chart gives both inches and centimeters, use inches.",
     "- finished_measurements: the finished garment measurements, one entry per size, view, and measurement, such as finished bust or back length. Write the view label, or an empty string if it applies to all views. Write measurement, amount, and unit as printed. Put these here, not in notes.",
@@ -270,7 +286,8 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     const size = str(r.size);
     const view = orNull(str(r.view));
     const material = str(r.material) || "Fabric";
-    const where = `${material}${size ? `, size ${size}` : ""}${view ? `, view ${view}` : ""}`;
+    const range = str(r.size_range);
+    const where = `${material}${range ? `, sizes ${range}` : ""}${size ? `, size ${size}` : ""}${view ? `, view ${view}` : ""}`;
     const m = amountOf(str(r.amount), str(r.unit), where);
     if (!m) continue;
     // A size group, such as "00-6", is one amount for each size in it.
@@ -285,6 +302,7 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
           material,
           nap: orNull(str(r.nap)),
           fabric_width: width,
+          ...(range ? { size_range: range } : {}),
           amount: m.amount,
           unit: m.unit,
           original_text: m.text,
@@ -301,7 +319,8 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     if (!size || !printed || !m) continue;
     const type = measurementType(printed);
     if (type === printed && !unknownNames.includes(printed)) unknownNames.push(printed);
-    body.push({ size, measurement_type: type, amount: m.amount, amount_min: m.amount_min, unit: m.unit, original_text: m.text });
+    const range = str(r.size_range);
+    body.push({ size, measurement_type: type, ...(range ? { size_range: range } : {}), amount: m.amount, amount_min: m.amount_min, unit: m.unit, original_text: m.text });
   }
   for (const name of unknownNames) {
     toCheck.push(`Body measurement "${name}" isn't one the app knows. Check what this pattern means by it.`);
@@ -314,7 +333,8 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
     const measurement = str(r.measurement);
     const m = chartAmountOf(str(r.amount), str(r.unit), `Finished ${measurement || "measurement"}, size ${size}`);
     if (!size || !measurement || !m) continue;
-    finished.push({ size, view, measurement, amount: m.amount, amount_min: m.amount_min, unit: m.unit, original_text: m.text });
+    const range = str(r.size_range);
+    finished.push({ size, view, measurement, ...(range ? { size_range: range } : {}), amount: m.amount, amount_min: m.amount_min, unit: m.unit, original_text: m.text });
   }
 
   const charts: SleeveCharts = {
@@ -331,6 +351,12 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
       .map((r) => ({ view: orNull(str(r.view)), note: str(r.note) }))
       .filter((n) => n.note !== ""),
   };
+  // A range label is kept only in a chart with two or more ranges (product owner, 2026-12-07).
+  for (const key of ["yardage_chart", "body_measurement_chart", "finished_measurements"] as const) {
+    const entries: { size_range?: string }[] = charts[key];
+    if (sizeRanges(entries).length < 2) for (const e of entries) delete e.size_range;
+  }
+
   // Only the charts this item type has.
   for (const key of chartKeys) if (!has.has(key)) charts[key] = [] as never;
 
@@ -379,16 +405,23 @@ export function checkSleeve(answer: unknown, definitions: AttributeDefinition[],
   const seen = new Map<string, number>();
   for (const e of charts.yardage_chart) {
     if (e.fabric_width) continue;
-    const key = `${e.material}|${e.view ?? ""}|${e.size}`;
+    const key = `${e.material}|${e.view ?? ""}|${e.size}|${e.size_range ?? ""}`;
     seen.set(key, (seen.get(key) ?? 0) + 1);
   }
   for (const [key, count] of seen) {
     if (count < 2) continue;
-    const [material, view, size] = key.split("|");
-    toCheck.push(`${material}, size ${size}${view ? `, view ${view}` : ""}: ${count} amounts but no fabric width.`);
+    const [material, view, size, range] = key.split("|");
+    toCheck.push(`${material}${range ? `, sizes ${range}` : ""}, size ${size}${view ? `, view ${view}` : ""}: ${count} amounts but no fabric width.`);
   }
 
   return { values: short.values, notes: short.notes, charts, toCheck };
+}
+
+/** A chart's size range labels, in the order first read. Empty for a chart with one range. */
+export function sizeRanges(entries: { size_range?: string | null }[]): string[] {
+  const ranges: string[] = [];
+  for (const e of entries) if (e.size_range && !ranges.includes(e.size_range)) ranges.push(e.size_range);
+  return ranges;
 }
 
 /**

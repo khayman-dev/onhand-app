@@ -133,21 +133,25 @@ function entryOf(item: CheckItem, charts: SleeveCharts) {
   return (charts[item.chart] as (YardageEntry | BodyMeasurementEntry | FinishedMeasurementEntry)[])[item.index];
 }
 
-/** Which entry this is, in words: such as "Fabric, View A (Dress), 45" wide, size 14". */
+/**
+ * Which entry this is, in words: such as "Fabric, View A (Dress), 45" wide,
+ * size 14", or "Bust, size 14 (sizes 12-30)" in a chart with two size ranges.
+ */
 function describe(item: CheckItem, charts: SleeveCharts, lists: Lists): string {
   const e = entryOf(item, charts);
+  const size = `size ${e.size}${e.size_range ? ` (sizes ${e.size_range})` : ""}`;
   if (item.chart === "yardage_chart") {
     const y = e as YardageEntry;
     const width = y.fabric_width ? `${widthLabel(y.fabric_width)} wide` : "no width";
-    return [y.material, viewCaption(y.view, charts.views, { maxNameLength: 24 }), width, y.nap, `size ${y.size}`].filter(Boolean).join(", ");
+    return [y.material, viewCaption(y.view, charts.views, { maxNameLength: 24 }), width, y.nap, size].filter(Boolean).join(", ");
   }
   if (item.chart === "body_measurement_chart") {
     const b = e as BodyMeasurementEntry;
     const name = (lists.measurement_type ?? []).find((v) => v.value === b.measurement_type)?.label ?? b.measurement_type;
-    return `${name}, size ${b.size}`;
+    return `${name}, ${size}`;
   }
   const f = e as FinishedMeasurementEntry;
-  return [f.view ? viewCaption(f.view, charts.views, { maxNameLength: 24 }) : null, f.measurement, `size ${f.size}`].filter(Boolean).join(", ");
+  return [f.view ? viewCaption(f.view, charts.views, { maxNameLength: 24 }) : null, f.measurement, size].filter(Boolean).join(", ");
 }
 
 /** "2 7/8 yd" → "2⅞ yd", like the sleeve. */

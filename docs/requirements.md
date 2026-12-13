@@ -23,6 +23,7 @@
 - Changed CAP-7 (2026-11-29): when pattern photos can't be read, the app asks the user to retake them, with tips. Charts aren't typed in by hand (product owner).
 - Added CAP-11 and moved CAP-5 into the plan before M4 (2026-12-07, product owner, decision 0018): the app reads a pattern's website, including its linked size and fabric chart PDFs, and can propose the website from a photo of the pattern. Many PDF patterns have no sleeve with charts.
 - Moved adding a pattern from a pasted link to Later (2026-12-13, product owner, decision 0019). The website read stays, reached from a photo through CAP-11, so CAP-5 keeps its priority for links the app proposes and the user confirms.
+- Pattern charts with two size ranges that share sizes, such as 00-16 and 12-30, or B cup and D cup ranges, keep each entry's range label, from photos and websites. Charts with one range have no label (Section 6, 2026-12-07, product owner).
 - Changed CAP-6 (2026-11-29): pattern charts are spot-checked, not reviewed entry by entry. The user confirms one entry per chart plus any entries the app flags. Added two Section 8 examples.
 - Changed what a saved item needs (Section 6, 2026-11-29): a name, photo, attribute value, notes, or spoken description text, not only a name or photo, so an item described by voice can be saved without a photo. Items with no name show a title built from their attributes.
 
@@ -260,9 +261,9 @@ Pattern attributes are core. The charts and recommendations are stored with or w
 | Other garment description | One or more free text entries, such as midi-length or winter coat |
 | Views | One or more, with optional names or labels |
 | Fabric recommendations | One or more options using the fabric attributes |
-| Yardage chart | The whole chart from the pattern. Each entry may include amount, unit, fabric width, size, view, what it's for (such as main fabric, contrast, lining, or interfacing), and a nap note (such as with nap) |
-| Body measurement chart | The whole chart from the pattern. Each entry may include size, measurement type, amount or range (such as 84-88 cm), and unit. A measurement name the app doesn't know, such as seat, is kept as printed and never matched to a similar one |
-| Finished garment measurements | The whole chart from the pattern, if it has one. Each entry may include size, view, measurement (such as finished bust or back length), amount or range, and unit |
+| Yardage chart | The whole chart from the pattern. Each entry may include amount, unit, fabric width, size, view, what it's for (such as main fabric, contrast, lining, or interfacing), and a nap note (such as with nap). In a chart with two size ranges that share sizes, such as 00-16 and 12-30, each entry also has its range label |
+| Body measurement chart | The whole chart from the pattern. Each entry may include size, measurement type, amount or range (such as 84-88 cm), and unit. A measurement name the app doesn't know, such as seat, is kept as printed and never matched to a similar one. In a chart with two size ranges, each entry also has its range label |
+| Finished garment measurements | The whole chart from the pattern, if it has one. Each entry may include size, view, measurement (such as finished bust or back length), amount or range, and unit. In a chart with two size ranges, each entry also has its range label |
 | Notions required | One or more entries. Each may include notion type, quantity, measurements, and view |
 | Sizes | One or more |
 | Pattern link | Web address for the pattern's website |
