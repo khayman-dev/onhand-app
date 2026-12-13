@@ -19,7 +19,7 @@ function entry(size: string, text: string, over: Partial<YardageEntry> = {}): Ya
 
 const sizes = ["6", "8", "10", "12", "14", "16", "18", "20", "22", "24", "26", "28", "30"];
 const chart = sizes.map((s, i) => entry(s, `${(2 + i * 0.125).toFixed(3)} yd`));
-const one = (s: string[], range: string | null = null) => [{ range, sizes: s }];
+const one = (s: string[], range: string | null = null) => ({ all: [{ range, sizes: s }] });
 
 describe("Section 8 example", () => {
   it("pattern spans 6 to 30, sizes 12 and 14 selected: uses those entries and the larger amount", () => {
@@ -104,10 +104,12 @@ describe("yardage for the selected sizes and views (SIZE-4)", () => {
     const c = [entry("16", "3 yd", { size_range: "00-16" }), entry("16", "3.25 yd", { size_range: "12-30" }), entry("18", "3.5 yd", { size_range: "12-30" })];
     const r = yardageFor(
       c,
-      [
-        { range: "00-16", sizes: ["16"] },
-        { range: "12-30", sizes: ["18"] },
-      ],
+      {
+        all: [
+          { range: "00-16", sizes: ["16"] },
+          { range: "12-30", sizes: ["18"] },
+        ],
+      },
       [],
       ["16", "18"],
     );
@@ -120,6 +122,37 @@ describe("yardage for the selected sizes and views (SIZE-4)", () => {
   it("a chart in ranges with a selection in none uses every selected size", () => {
     const c = [entry("16", "3 yd", { size_range: "D cup" })];
     expect(yardageFor(c, one(["16"]), [], ["16"]).rows[0].amounts).toEqual([{ sizes: ["16"], text: "3 yd" }]);
+  });
+});
+
+describe("each garment's views use its own sizes", () => {
+  const c = [
+    entry("18", "2.875 yd"),
+    entry("22", "3.125 yd"),
+    entry("18", "2.5 yd", { view: "C" }),
+    entry("22", "2.75 yd", { view: "C" }),
+    entry("18", "0.5 yd", { view: null, material: "Interfacing" }),
+    entry("22", "0.625 yd", { view: null, material: "Interfacing" }),
+    entry("18", "1 yd", { view: "A, C", material: "Lining" }),
+    entry("22", "1.25 yd", { view: "A, C", material: "Lining" }),
+  ];
+  const selection = {
+    all: [{ range: null, sizes: ["18", "22"] }],
+    byView: { A: [{ range: null, sizes: ["18"] }], C: [{ range: null, sizes: ["22"] }] },
+  };
+
+  it("the jacket view uses 18 and the pants view 22, with no amount to compare", () => {
+    const r = yardageFor(c, selection, [], ["18", "22"]);
+    const of = (view: string | null, material = "Fabric") => r.rows.find((x) => x.view === view && x.material === material)!;
+    expect(of("A").amounts).toEqual([{ sizes: ["18"], text: "2.875 yd" }]);
+    expect(of("A").largest).toBeNull();
+    expect(of("C").amounts).toEqual([{ sizes: ["22"], text: "2.75 yd" }]);
+  });
+
+  it("amounts for every view, or a view with no sizes of its own, use every selected size", () => {
+    const r = yardageFor(c, selection, [], ["18", "22"]);
+    expect(r.rows.find((x) => x.material === "Interfacing")!.largest).toEqual({ sizes: ["22"], text: "0.625 yd" });
+    expect(r.rows.find((x) => x.material === "Lining")!.amounts.map((a) => a.sizes)).toEqual([["18"], ["22"]]);
   });
 });
 

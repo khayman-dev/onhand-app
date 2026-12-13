@@ -7,7 +7,7 @@ import { widthLabel } from "@/core/attributes/chartGrid";
 import { viewCaption, type PatternView } from "@/core/attributes/patternViews";
 import {
   yardageFor,
-  type SelectedSizes,
+  type Selection,
   type YardageAmount,
   type YardageRow,
 } from "@/modules/projects/rules/yardage";
@@ -22,17 +22,17 @@ export function Yardage({
   chart,
   views,
   sizeOrder,
-  selected,
+  selection,
 }: {
   chart: YardageEntry[];
   views: PatternView[];
   sizeOrder: string[];
-  selected: SelectedSizes[];
+  selection: Selection;
 }) {
   // No view chosen shows every view.
   const [chosen, setChosen] = useState<string[]>([]);
-  const anySize = selected.some((s) => s.sizes.length > 0);
-  const result = yardageFor(chart, selected, chosen, sizeOrder);
+  const anySize = selection.all.some((s) => s.sizes.length > 0);
+  const result = yardageFor(chart, selection, chosen, sizeOrder);
   const toggle = (label: string) =>
     setChosen((c) =>
       c.includes(label) ? c.filter((x) => x !== label) : [...c, label],

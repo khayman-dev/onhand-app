@@ -13,6 +13,13 @@ import { convert } from "./convert";
 /** The sizes selected in one size range. Range is null for a chart with one range. */
 export type SelectedSizes = { range: string | null; sizes: string[] };
 
+/**
+ * The sizes to make: for every view, and, on a pattern with several
+ * garments, for the views of each garment, such as size 18 for the jacket
+ * view and 22 for the pants. Keyed by view label, such as "A".
+ */
+export type Selection = { all: SelectedSizes[]; byView?: Record<string, SelectedSizes[]> };
+
 /** One amount on the chart and the selected sizes it's for. A size group such as "6-22" can cover several. */
 export type YardageAmount = { sizes: string[]; text: string };
 
@@ -44,22 +51,31 @@ export type YardageResult = {
 /**
  * The yardage chart's rows for the selected sizes and views. `views` are
  * view labels such as "A"; empty means every view. An entry with no view is
- * for every view. `sizeOrder` is the pattern's sizes in order, to read size
+ * for every view. An entry whose views all have their own sizes uses those;
+ * any other uses the sizes for every view. `sizeOrder` is the pattern's sizes in order, to read size
  * groups such as "6-22". A yardage entry in a size range uses that range's
  * selection; one the selection has no range for uses every selected size.
  */
 export function yardageFor(
   chart: readonly YardageEntry[],
-  selected: readonly SelectedSizes[],
+  selection: Selection,
   views: readonly string[],
   sizeOrder: readonly string[],
 ): YardageResult {
-  const allSelected = [...new Set(selected.flatMap((s) => s.sizes))];
   const order = [...sizeOrder];
   const sizesOf = (e: YardageEntry) => groupSizes(e.size, order) ?? [e.size];
+  const inRange = (selected: readonly SelectedSizes[], range: string | null) => {
+    const all = [...new Set(selected.flatMap((s) => s.sizes))];
+    return selected.find((s) => s.range === range)?.sizes ?? all;
+  };
   const selectedFor = (e: YardageEntry) => {
     const range = e.size_range || null;
-    return selected.find((s) => s.range === range)?.sizes ?? allSelected;
+    const labels = e.view ? viewLabels(e.view) : [];
+    const own = labels.map((l) => selection.byView?.[l]);
+    if (labels.length > 0 && own.every((o) => o !== undefined)) {
+      return [...new Set(own.flatMap((o) => inRange(o!, range)))];
+    }
+    return inRange(selection.all, range);
   };
   const wanted = (e: YardageEntry) => views.length === 0 || !e.view || viewLabels(e.view).some((l) => views.includes(l));
 
@@ -105,6 +121,7 @@ export function yardageFor(
   }
 
   const covered = new Set(chart.filter(wanted).flatMap(sizesOf));
+  const allSelected = [...new Set(selection.all.flatMap((s) => s.sizes))];
   const missingSizes = allSelected.filter((s) => !covered.has(s));
   return { rows: result, missingSizes };
 }

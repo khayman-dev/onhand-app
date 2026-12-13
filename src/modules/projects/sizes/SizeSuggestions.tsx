@@ -5,8 +5,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Chip } from "@/components/Chip";
 import type { BodyMeasurementEntry, YardageEntry } from "@/core/ai/readPatternSleeve";
 import type { PatternView } from "@/core/attributes/patternViews";
-import type { SelectedSizes } from "@/modules/projects/rules/yardage";
+import type { SelectedSizes, Selection } from "@/modules/projects/rules/yardage";
 import { suggestSizes, type PersonMeasurement, type SizeRules } from "@/modules/projects/rules/size";
+import { garmentGroups, groupSuggested, viewGarments } from "./garments";
 import { Yardage } from "./Yardage";
 import { chartSlice, comparedText, fittingText, listText, noteText, type ChartSlice } from "./explain";
 
@@ -60,15 +61,60 @@ export function SizeSuggestions(props: Props) {
       ? (suggestion.pickedFor[type] ?? []).map(garmentLabel)
       : [];
 
-  const yardage = (selected: SelectedSizes[]) => (
-    <Yardage chart={props.yardageChart} views={props.views} sizeOrder={props.sizeOrder} selected={selected} />
+  const yardage = (selection: Selection) => (
+    <Yardage chart={props.yardageChart} views={props.views} sizeOrder={props.sizeOrder} selection={selection} />
   );
+
+  // On a pattern with garments sized differently, such as a jacket by bust and
+  // pants by hip, each garment gets its own sizes, and each view's yardage
+  // follows the garment its name matches.
+  const groups = suggestion?.result === "suggested" && props.garmentTypes.length > 1 ? garmentGroups(props.garmentTypes, suggestion.pickedFor) : [];
+  const byGarment = groups.length > 1;
+  const pickerGroups: Group[] =
+    suggestion?.result === "suggested"
+      ? (byGarment ? groups : [null]).flatMap((gg) =>
+          suggestion.ranges.map((r) => {
+            const range = suggestion.ranges.length > 1 ? r.range : null;
+            return {
+              key: `${gg?.key ?? ""}|${range ?? ""}`,
+              garments: gg?.garments ?? null,
+              title: [gg ? listText(gg.garments.map(garmentLabel)) : null, range ? `sizes ${range}` : null].filter(Boolean).join(", ") || null,
+              range,
+              sizes: chartSizes(chart, r.range),
+              suggested: gg ? groupSuggested(gg, r) : r.sizes,
+            };
+          }),
+        )
+      : [];
+  const patternGarments = props.garmentLabels.filter((g) => props.garmentTypes.includes(g.value));
+  const selectionOf = (picked: Group[], chosen: Record<string, string[]>): Selection => {
+    const perRange = (gs: Group[]): SelectedSizes[] => {
+      const ranges = [...new Set(gs.map((g) => g.range))];
+      return ranges.map((range) => ({
+        range,
+        sizes: [...new Set(gs.filter((g) => g.range === range).flatMap((g) => g.sizes.filter((s) => (chosen[g.key] ?? []).includes(s))))],
+      }));
+    };
+    const all = perRange(picked);
+    if (!picked.some((g) => g.garments)) return { all };
+    const byView: Record<string, SelectedSizes[]> = {};
+    for (const v of props.views) {
+      const its = viewGarments(v.name, patternGarments);
+      const matched = picked.filter((g) => g.garments?.some((x) => its.includes(x)));
+      if (matched.length > 0) byView[v.label] = perRange(matched);
+    }
+    return { all, byView };
+  };
 
   if (chart.length === 0) {
     return (
       <div className="flex flex-col gap-4">
         <p>This pattern has no body measurement chart, so the app can&rsquo;t suggest a size. Choose one yourself.</p>
-        <SizePicker key="none" groups={[{ range: null, sizes: props.patternSizes, suggested: [] }]} after={yardage} />
+        <SizePicker
+          key="none"
+          groups={[{ key: "", garments: null, title: null, range: null, sizes: props.patternSizes, suggested: [] }]}
+          after={(picked, chosen) => yardage(selectionOf(picked, chosen))}
+        />
       </div>
     );
   }
@@ -163,8 +209,11 @@ export function SizeSuggestions(props: Props) {
             const slice = chartSlice(
               chart.filter((e) => (e.size_range || null) === r.range),
               r,
-              suggestion.measurements,
-              suggestion.fittingMeasurements,
+              // Always in the same order, such as bust, waist, hip.
+              [...suggestion.measurements, ...suggestion.fittingMeasurements].sort(
+                (a, b) => shownRank(a, rules.shownOrder) - shownRank(b, rules.shownOrder),
+              ),
+              [],
               measurements[person.id] ?? [],
             );
             return slice ? (
@@ -187,15 +236,7 @@ export function SizeSuggestions(props: Props) {
             </p>
           )}
 
-          <SizePicker
-            key={person.id}
-            groups={suggestion.ranges.map((r) => ({
-              range: suggestion.ranges.length > 1 ? r.range : null,
-              sizes: chartSizes(chart, r.range),
-              suggested: r.sizes,
-            }))}
-            after={yardage}
-          />
+          <SizePicker key={person.id} groups={pickerGroups} after={(picked, chosen) => yardage(selectionOf(picked, chosen))} />
         </>
       )}
     </div>
@@ -271,22 +312,39 @@ function ChartPart({
   );
 }
 
-type Group = { range: string | null; sizes: string[]; suggested: string[] };
+type Group = {
+  key: string;
+  /** The garments these sizes are for, on a pattern with garments sized differently. */
+  garments: string[] | null;
+  /** Shown above the chips, such as "Jacket and top" or "sizes 12-30". */
+  title: string | null;
+  range: string | null;
+  sizes: string[];
+  suggested: string[];
+};
 
-/** The sizes to make: the suggested ones start selected, and any can be changed (SIZE-3). */
-/** The sizes to make, then `after`, such as the yardage, given the sizes selected. */
-function SizePicker({ groups, after }: { groups: Group[]; after: (selected: SelectedSizes[]) => ReactNode }) {
+/**
+ * The sizes to make: the suggested ones start selected, and any can be
+ * changed (SIZE-3). Then `after`, such as the yardage, given the sizes
+ * selected in each group.
+ */
+function SizePicker({
+  groups,
+  after,
+}: {
+  groups: Group[];
+  after: (groups: Group[], chosen: Record<string, string[]>) => ReactNode;
+}) {
   const [selected, setSelected] = useState<Record<string, string[]>>(() =>
-    Object.fromEntries(groups.map((g) => [g.range ?? "", g.suggested])),
+    Object.fromEntries(groups.map((g) => [g.key, g.suggested])),
   );
   if (groups.every((g) => g.sizes.length === 0)) return null;
-  const toggle = (range: string, size: string) =>
+  const toggle = (key: string, size: string) =>
     setSelected((s) => {
-      const now = s[range] ?? [];
-      return { ...s, [range]: now.includes(size) ? now.filter((x) => x !== size) : [...now, size] };
+      const now = s[key] ?? [];
+      return { ...s, [key]: now.includes(size) ? now.filter((x) => x !== size) : [...now, size] };
     });
 
-  const chosen = groups.map((g) => ({ range: g.range, sizes: g.sizes.filter((s) => (selected[g.range ?? ""] ?? []).includes(s)) }));
   return (
     <>
       <section className="flex flex-col gap-2 border-t border-line-soft pt-4">
@@ -296,29 +354,31 @@ function SizePicker({ groups, after }: { groups: Group[]; after: (selected: Sele
           Projects will keep your choice; for now it isn&rsquo;t saved.
         </p>
         {groups.map((g) => (
-          <div key={g.range ?? ""} className="flex flex-col gap-1">
-            {g.range && <p className="text-small text-muted">Sizes {g.range}</p>}
-            <div className="flex flex-wrap gap-2" role="group" aria-label={g.range ? `Sizes ${g.range}` : "Sizes"}>
-              {g.sizes.map((size) => {
-                const range = g.range ?? "";
-                return (
-                  <Chip
-                    key={size}
-                    kind="checkbox"
-                    selected={(selected[range] ?? []).includes(size)}
-                    onClick={() => toggle(range, size)}
-                  >
-                    {size}
-                  </Chip>
-                );
-              })}
+          <div key={g.key} className="flex flex-col gap-1">
+            {g.title && <p className="text-small text-muted">{g.title.charAt(0).toUpperCase() + g.title.slice(1)}</p>}
+            <div className="flex flex-wrap gap-2" role="group" aria-label={g.title ? `Sizes, ${g.title}` : "Sizes"}>
+              {g.sizes.map((size) => (
+                <Chip
+                  key={size}
+                  kind="checkbox"
+                  selected={(selected[g.key] ?? []).includes(size)}
+                  onClick={() => toggle(g.key, size)}
+                >
+                  {size}
+                </Chip>
+              ))}
             </div>
           </div>
         ))}
       </section>
-      {after(chosen)}
+      {after(groups, selected)}
     </>
   );
+}
+
+function shownRank(type: string, order: readonly string[]): number {
+  const i = order.indexOf(type);
+  return i === -1 ? order.length : i;
 }
 
 /** A range's sizes in chart order. */
