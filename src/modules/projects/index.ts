@@ -17,6 +17,8 @@ export const projectsAddon: Addon = {
   register(points, prepared) {
     const { collectionTypeIds } = readPrepared(prepared);
     if (collectionTypeIds.length === 0) return;
+    // Projects and what's in them (M5, PROJ-1).
+    points.addNavEntry({ key: "projects", label: "Projects", href: "/projects", order: 5 });
     // The people you sew for and their measurements (M4, MEAS-1).
     points.addNavEntry({ key: "people", label: "People", href: "/people", order: 10 });
     // Sizes suggested for a person from a pattern's body measurement chart (M4, SIZE-1).
