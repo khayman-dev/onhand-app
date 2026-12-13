@@ -257,31 +257,106 @@ cross join (values
   ('relationship', true, 'other',  'Other',  6),
 
   -- Measurement types (MEAS-2, shared across crafts)
-  ('measurement_type', true, 'bust',        'Bust',        1),
-  ('measurement_type', true, 'high_bust',   'High bust',   2),
-  ('measurement_type', true, 'chest',       'Chest',       3),
-  ('measurement_type', true, 'waist',       'Waist',       4),
-  ('measurement_type', true, 'hip',         'Hip',         5),
-  ('measurement_type', true, 'height',      'Height',      6),
-  ('measurement_type', true, 'inseam',      'Inseam',      7),
-  ('measurement_type', true, 'underbust',   'Underbust',   8),
-  ('measurement_type', true, 'neck',        'Neck',        9),
-  ('measurement_type', true, 'shoulder',    'Shoulder',    10),
-  ('measurement_type', true, 'arm_length',  'Arm length',  11),
-  ('measurement_type', true, 'back_length', 'Back length', 12),
-  ('measurement_type', true, 'thigh',       'Thigh',       13)
+  ('measurement_type', true, 'neck',                    'Neck',                    1),
+  ('measurement_type', true, 'high_bust',               'High bust',               2),
+  ('measurement_type', true, 'bust',                    'Full bust',               3),
+  ('measurement_type', true, 'underbust',               'Underbust',               4),
+  ('measurement_type', true, 'chest',                   'Chest',                   5),
+  ('measurement_type', true, 'waist',                   'Waist',                   6),
+  ('measurement_type', true, 'high_hip',                'High hip',                7),
+  ('measurement_type', true, 'hip',                     'Full hip',                8),
+  ('measurement_type', true, 'thigh',                   'Thigh',                   9),
+  ('measurement_type', true, 'knee',                    'Knee',                    10),
+  ('measurement_type', true, 'calf',                    'Calf',                    11),
+  ('measurement_type', true, 'ankle',                   'Ankle',                   12),
+  ('measurement_type', true, 'bicep',                   'Bicep',                   13),
+  ('measurement_type', true, 'elbow',                   'Elbow',                   14),
+  ('measurement_type', true, 'wrist',                   'Wrist',                   15),
+  ('measurement_type', true, 'shoulder',                'Shoulder width',          16),
+  ('measurement_type', true, 'across_front_shoulders',  'Across front shoulders',  17),
+  ('measurement_type', true, 'front_width',             'Front width',             18),
+  ('measurement_type', true, 'cross_back_width',        'Cross back width',        19),
+  ('measurement_type', true, 'front_bust_width',        'Front bust width',        20),
+  ('measurement_type', true, 'back_bust_width',         'Back bust width',         21),
+  ('measurement_type', true, 'apex_to_apex',            'Apex to apex',            22),
+  ('measurement_type', true, 'neck_to_shoulder',        'Neck to shoulder',        23),
+  ('measurement_type', true, 'shoulder_to_bust_point',  'Shoulder to bust point',  24),
+  ('measurement_type', true, 'front_waist_length',      'Front waist length',      25),
+  ('measurement_type', true, 'back_length',             'Back waist length',       26),
+  ('measurement_type', true, 'hip_depth',               'Hip depth',               27),
+  ('measurement_type', true, 'arm_length',              'Arm length',              28),
+  ('measurement_type', true, 'shoulder_to_elbow',       'Shoulder to elbow',       29),
+  ('measurement_type', true, 'elbow_to_wrist',          'Elbow to wrist',          30),
+  ('measurement_type', true, 'crotch_depth',            'Crotch depth',            31),
+  ('measurement_type', true, 'crotch_length',           'Crotch length',           32),
+  ('measurement_type', true, 'inseam',                  'Inseam',                  33),
+  ('measurement_type', true, 'outseam',                 'Outseam',                 34),
+  ('measurement_type', true, 'waist_to_knee',           'Waist to knee',           35),
+  ('measurement_type', true, 'waist_to_calf',           'Waist to calf',           36),
+  ('measurement_type', true, 'waist_to_ankle',          'Waist to ankle',          37),
+  ('measurement_type', true, 'waist_to_floor',          'Waist to floor',          38),
+  ('measurement_type', true, 'height',                  'Height',                  39)
 ) as v (list_key, shared, value, label, sort_order)
 where c.key = 'sewing'
 on conflict on constraint list_values_unique do nothing;
 
--- Other names for measurement types, matched when reading pattern charts
--- (product owner, 2026-12-07). Back-neck to waist and Back waist length stay
--- as printed.
-update public.list_values set aliases = array['Hips']
-  where list_key = 'measurement_type' and value = 'hip' and user_id is null;
-update public.list_values set aliases = array['Full bust', 'Full Bust/Chest']
+-- Other names for measurement types, matched when reading pattern charts.
+-- Only the measurements that pick a pattern size have them: bust, high bust,
+-- waist, and hip (product owner, 2026-12-13). Fitting measurements match only
+-- their exact label; any other name, such as "Seat", stays as printed.
+update public.list_values set aliases = array['Bust', 'Bust girth', 'Full Bust/Chest']
   where list_key = 'measurement_type' and value = 'bust' and user_id is null;
-update public.list_values set aliases = array['High Bust/Chest']
+update public.list_values set aliases = array['High bust girth', 'High Bust/Chest']
   where list_key = 'measurement_type' and value = 'high_bust' and user_id is null;
+update public.list_values set aliases = array['Waist girth']
+  where list_key = 'measurement_type' and value = 'waist' and user_id is null;
+update public.list_values set aliases = array['Hip', 'Hips', 'Hip girth']
+  where list_key = 'measurement_type' and value = 'hip' and user_id is null;
+
+-- How to take each body measurement, shown when recording one (MEAS-2).
+update public.list_values l
+set description = v.description
+from (values
+  ('neck', 'Around the base of the neck, where a collar sits.'),
+  ('high_bust', 'Around the body above the bust, high under the arms. The tape won''t be level: it sits higher at the back.'),
+  ('bust', 'Around the fullest part of the bust, across the bust points, with the tape level.'),
+  ('underbust', 'Around the ribcage just under the bust, with the tape level.'),
+  ('chest', 'Around the fullest part of the chest, under the arms, with the tape level.'),
+  ('waist', 'Around the narrowest part of the waist. Tie a thin elastic or cord there first to find the waistline.'),
+  ('high_hip', 'Around the body about 3 to 3½ in (8 cm) below the waist, at the fullest part of the tummy. Also called abdominal extension.'),
+  ('hip', 'Around the fullest part of the hips and seat, usually 7 to 9 in (18 to 23 cm) below the waist, with the tape level.'),
+  ('thigh', 'Around the fullest part of the upper leg.'),
+  ('knee', 'Around the knee.'),
+  ('calf', 'Around the fullest part of the calf.'),
+  ('ankle', 'Around the ankle, just above the ankle bone.'),
+  ('bicep', 'Around the fullest part of the upper arm, about 1 in (2.5 cm) below the armpit.'),
+  ('elbow', 'Around the elbow, with the arm slightly bent.'),
+  ('wrist', 'Around the wrist, over the wrist bone.'),
+  ('shoulder', 'Across the back from one shoulder point to the other. The shoulder point is the bony tip at the end of the shoulder.'),
+  ('across_front_shoulders', 'Across the front from one shoulder point to the other.'),
+  ('front_width', 'Across the chest from one arm crease to the other, about 3 in (7.5 cm) below the base of the front neck.'),
+  ('cross_back_width', 'Across the upper back from one arm crease to the other, about 4 to 5 in (10 to 13 cm) below the bone at the base of the neck.'),
+  ('front_bust_width', 'Across the front at the fullest part of the bust, from side seam to side seam.'),
+  ('back_bust_width', 'Across the back at bust level, from side seam to side seam.'),
+  ('apex_to_apex', 'Straight across from one bust point to the other, with the tape level.'),
+  ('neck_to_shoulder', 'Along the top of the shoulder, from the side of the neck to the shoulder point. Often about 4½ in (11.5 cm).'),
+  ('shoulder_to_bust_point', 'From the middle of the shoulder, at the neck side, straight down to the bust point.'),
+  ('front_waist_length', 'From the shoulder at the neck side, over the bust point, down to the waistline.'),
+  ('back_length', 'Down the center back from the bone at the base of the neck to the waistline, with the tape straight up and down.'),
+  ('hip_depth', 'Down the side from the waistline to the fullest part of the hip.'),
+  ('arm_length', 'From the shoulder point, over the elbow, to the wrist bone, with the arm slightly bent.'),
+  ('shoulder_to_elbow', 'From the shoulder point to the elbow, with the arm bent.'),
+  ('elbow_to_wrist', 'From the elbow to the wrist bone, with the arm bent.'),
+  ('crotch_depth', 'Sitting straight on a flat chair, from the waistline at the side, over the hip, straight down to the seat. Also called rise.'),
+  ('crotch_length', 'From the waistline at center front, between the legs, to the waistline at center back.'),
+  ('inseam', 'Down the inside of the leg, from the crotch to the floor or to where pants should end.'),
+  ('outseam', 'Down the outside of the leg, from the waistline to the floor or to where pants should end.'),
+  ('waist_to_knee', 'Down the side from the waistline to the middle of the knee.'),
+  ('waist_to_calf', 'Down the side from the waistline to the fullest part of the calf.'),
+  ('waist_to_ankle', 'Down the side from the waistline to the ankle bone.'),
+  ('waist_to_floor', 'Down the side from the waistline to the floor, standing straight without shoes.'),
+  ('height', 'Standing straight without shoes, from the top of the head to the floor.')
+) as v (value, description)
+where l.list_key = 'measurement_type' and l.value = v.value and l.user_id is null;
 
 commit;
