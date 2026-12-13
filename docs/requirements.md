@@ -22,6 +22,7 @@
 - Changed the phases (2026-11-29, product owner, decision 0017): the core is released as open source right after the alpha, then the add-on is built and beta tested, then added to the open source release. Decided the license: MIT.
 - Changed CAP-7 (2026-11-29): when pattern photos can't be read, the app asks the user to retake them, with tips. Charts aren't typed in by hand (product owner).
 - Added CAP-11 and moved CAP-5 into the plan before M4 (2026-12-07, product owner, decision 0018): the app reads a pattern's website, including its linked size and fabric chart PDFs, and can propose the website from a photo of the pattern. Many PDF patterns have no sleeve with charts.
+- Moved adding a pattern from a pasted link to Later (2026-12-13, product owner, decision 0019). The website read stays, reached from a photo through CAP-11, so CAP-5 keeps its priority for links the app proposes and the user confirms.
 - Changed CAP-6 (2026-11-29): pattern charts are spot-checked, not reviewed entry by entry. The user confirms one entry per chart plus any entries the app flags. Added two Section 8 examples.
 - Changed what a saved item needs (Section 6, 2026-11-29): a name, photo, attribute value, notes, or spoken description text, not only a name or photo, so an item described by voice can be saved without a photo. Items with no name show a title built from their attributes.
 
@@ -133,6 +134,7 @@ Version 1 supports sewing, released in these phases (order changed 2026-11-29 by
 
 - AI matching and project suggestions
 - Bulk capture: many items photographed in a row, read in the background, and reviewed later (CAP-8 to CAP-10, VOICE-10)
+- Adding a pattern from a pasted link on Add an item (decision 0019)
 - Voice entry beyond stash items, such as body measurements
 - Native iPhone and Android apps
 - Other crafts: knitting, crochet, quilting, 3D printing, woodworking, and ceramics
