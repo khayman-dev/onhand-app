@@ -12,7 +12,9 @@ import { projectsConfig } from "./config";
 export const projectsAddon: Addon = {
   key: projectsConfig.key,
   displayName: projectsConfig.displayName,
-  register() {
-    // Nothing yet. M4 and M5 add navigation, statuses, panels, and actions.
+  register(points) {
+    // The people you sew for and their measurements (M4, MEAS-1).
+    points.addNavEntry({ key: "people", label: "People", href: "/people", order: 10 });
+    // M5 adds projects, the allocated status, panels, and actions.
   },
 };
