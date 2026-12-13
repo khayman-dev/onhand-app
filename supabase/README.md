@@ -33,6 +33,7 @@ Always run on `stash-dev` first. Run on `stash-live` only after the change is me
 | `20261130000000_yardage_material.sql` (data only) | 2026-11-29 | 2026-11-29 |
 | `20261130010000_ai_jobs.sql` | 2026-11-29 | 2026-11-29 |
 | `20261130020000_finished_measurements.sql` (data only) | 2026-11-29 | 2026-11-29 |
+| `20261213000000_chart_size_ranges.sql` (data only) | Not yet | Not yet |
 
 ## Accounts
 

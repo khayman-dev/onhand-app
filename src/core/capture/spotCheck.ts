@@ -1,5 +1,5 @@
 import type { BodyMeasurementEntry, FinishedMeasurementEntry, SleeveCharts, YardageEntry } from "@/core/ai/readPatternSleeve";
-import { sizeOrder } from "@/core/attributes/chartGrid";
+import { sizeOrder, sizesInRange } from "@/core/attributes/chartGrid";
 import { parseChartAmount } from "@/core/units/parse";
 import type { ChartCheck } from "./patternRead";
 
@@ -41,16 +41,21 @@ const believable: Record<string, [number, number]> = {
   cm: [2, 200],
 };
 
-/** Entries grouped into rows that should rise with size: one row per width or measurement. */
+/**
+ * Entries grouped into rows that should rise with size: one row per width or
+ * measurement, and per size range when a chart has two.
+ */
 export function rowKey(chart: ChartKey, e: AnyEntry): string {
+  const range = e.size_range ? `|${e.size_range}` : "";
   if (chart === "yardage_chart") {
     const y = e as YardageEntry;
-    return [y.material, y.view ?? "", y.fabric_width?.text ?? "", y.nap ?? ""].join("|");
+    return [y.material, y.view ?? "", y.fabric_width?.text ?? "", y.nap ?? ""].join("|") + range;
   }
-  if (chart === "body_measurement_chart") return (e as BodyMeasurementEntry).measurement_type;
+  if (chart === "body_measurement_chart") return (e as BodyMeasurementEntry).measurement_type + range;
   const f = e as FinishedMeasurementEntry;
-  return `${f.view ?? ""}|${f.measurement}`;
+  return `${f.view ?? ""}|${f.measurement}${range}`;
 }
+
 
 /**
  * Consistency checks for one chart: an amount that drops as sizes go up, a
@@ -84,8 +89,9 @@ export function consistencyFlags(chart: ChartKey, entries: AnyEntry[], sizes: st
   if (chart === "yardage_chart") {
     for (const indexes of rows.values()) {
       const has = new Set(indexes.map((i) => entries[i].size));
-      const missing = sizes.filter((s) => !has.has(s));
-      if (missing.length > 0 && missing.length < sizes.length && !flags.has(indexes[0])) {
+      const expected = sizesInRange(entries[indexes[0]].size_range, entries, sizes);
+      const missing = expected.filter((s) => !has.has(s));
+      if (missing.length > 0 && missing.length < expected.length && !flags.has(indexes[0])) {
         flags.set(indexes[0], `This row has no amount for size ${missing.join(", ")}`);
       }
     }

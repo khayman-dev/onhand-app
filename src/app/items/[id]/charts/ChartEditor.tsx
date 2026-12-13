@@ -5,7 +5,7 @@ import { Fragment, useState } from "react";
 import { Button, ButtonLink } from "@/components/Button";
 import { ErrorText } from "@/components/Field";
 import type { SleeveCharts } from "@/core/ai/readPatternSleeve";
-import { sizeOrder, widthLabel } from "@/core/attributes/chartGrid";
+import { sizeOrder, sizesInRange, widthLabel } from "@/core/attributes/chartGrid";
 import { viewCaption } from "@/core/attributes/patternViews";
 import type { Lists } from "@/core/attributes/types";
 import type { Attributes } from "@/core/attributes/values";
@@ -54,6 +54,9 @@ const rowFieldsOf: Record<ChartKey, { field: keyof RowFields; label: string; pla
     { field: "measurement", label: "Measurement", placeholder: "Bust" },
   ],
 };
+
+/** A row's size range, in a chart with two ranges, such as Seamwork's 00-16 and 12-30. */
+const rangeField = { field: "range" as const, label: "Size range", placeholder: "00-16" };
 
 const cellId = (row: string, size: string) => `${row}\u0000${size}`;
 
@@ -233,8 +236,10 @@ export function ChartEditor({
           const missing =
             key === "yardage_chart"
               ? draft.rows.flatMap((r) => {
-                  const empty = sizes.filter((s) => (r.cells[s] ?? "").trim() === "");
-                  return empty.length > 0 && empty.length < sizes.length ? [{ row: r.id, sizes: empty }] : [];
+                  // A row in a size range only needs that range's sizes.
+                  const expected = sizesInRange(r.fields.range.trim(), result.entries, sizes);
+                  const empty = expected.filter((s) => (r.cells[s] ?? "").trim() === "");
+                  return empty.length > 0 && empty.length < expected.length ? [{ row: r.id, sizes: empty }] : [];
                 })
               : [];
           const missingAt = new Set(missing.flatMap((m) => m.sizes.map((s) => cellId(m.row, s))));
@@ -242,6 +247,8 @@ export function ChartEditor({
           const errorAt = new Map(result.errors.map((e) => [cellId(e.row, e.size), e.message]));
           const rowErrorOf = new Map(result.rowErrors.map((e) => [e.row, e.message]));
           const labels = new Map(draft.rows.map((r) => [r.id, rowLabel(r.fields)]));
+          // The Range field shows only in a chart with size ranges.
+          const hasRanges = draft.rows.some((r) => r.fields.range.trim() !== "");
           const set = (next: ChartDraft) => setDrafts({ ...drafts, [key]: next });
           return (
             <section key={key} className="flex min-w-0 flex-col gap-2">
@@ -312,7 +319,7 @@ export function ChartEditor({
                             <tr>
                               <td colSpan={sizes.length + 2} className="pb-3 pt-1">
                                 <div className="flex flex-wrap items-end gap-3 rounded-lg bg-surface p-3">
-                                  {rowFieldsOf[key].map(({ field, label, placeholder }) => (
+                                  {[...rowFieldsOf[key], ...(hasRanges ? [rangeField] : [])].map(({ field, label, placeholder }) => (
                                     <label key={field} className="flex flex-col gap-1 text-caption text-muted">
                                       {label}
                                       <input
@@ -459,11 +466,13 @@ function unitLabel(u: string | null): string {
 /** A row's name from its fields, such as "Fabric, View A (Dress), 45" wide" or "Bust". */
 function labelOf(key: ChartKey, f: RowFields, charts: SleeveCharts): string {
   const view = viewCaption(f.view.trim() || null, charts.views, { maxNameLength: 24 });
+  const range = f.range.trim() ? `sizes ${f.range.trim()}` : null;
   if (key === "yardage_chart") {
     if (f.material.trim() === "" && f.width.trim() === "") return "";
     const width = f.width.trim() ? `${widthLabel({ text: f.width })} wide` : "no width";
-    return [f.material.trim(), view, width, f.nap.trim()].filter(Boolean).join(", ");
+    return [f.material.trim(), view, width, f.nap.trim(), range].filter(Boolean).join(", ");
   }
-  if (key === "body_measurement_chart") return f.measurement.trim();
-  return [view, f.measurement.trim()].filter(Boolean).join(", ");
+  if (key === "body_measurement_chart") return f.measurement.trim() ? [f.measurement.trim(), range].filter(Boolean).join(", ") : "";
+  const name = [view, f.measurement.trim()].filter(Boolean).join(", ");
+  return name ? [name, range].filter(Boolean).join(", ") : "";
 }

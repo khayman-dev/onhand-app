@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import type { SleeveCharts } from "@/core/ai/readPatternSleeve";
-import { gridRows, sizeOrder, widthLabel } from "@/core/attributes/chartGrid";
+import { gridRows, sizeOrder, sizesInRange, widthLabel } from "@/core/attributes/chartGrid";
 import { viewCaption } from "@/core/attributes/patternViews";
 import type { Lists } from "@/core/attributes/types";
 import { SizeChart } from "./SizeChart";
 
 /**
  * A pattern's views, fabric recommendations, notions, and charts, laid out
- * like a sleeve. Fabric advice comes before the amounts. Used on the test
+ * like a sleeve. Fabric advice comes before the amounts. A chart with two
+ * size ranges, such as 00-16 and 12-30, shows one table per range. Used on the test
  * page, on Add an item after a read, and on the item screen. Read-only:
  * charts are edited on a computer.
  */
@@ -77,17 +78,19 @@ export function PatternCharts({
 
       {charts_ && charts.yardage_chart.length > 0 && (
         <Section title="Yardage chart" note={chartNotes.yardage_chart ?? chartNote} headingLevel={headingLevel}>
-          {groupsOf(charts.yardage_chart, (e) => `${e.material}|${e.view ?? ""}`).map((rows) => {
+          {groupsOf(charts.yardage_chart, (e) => `${e.material}|${e.view ?? ""}|${e.size_range ?? ""}`).map((rows) => {
             // A nap note every row shares goes in the title, so rows just name the width.
             const naps = new Set(rows.map((e) => e.nap ?? ""));
             const sharedNap = naps.size === 1 ? [...naps][0] : null;
             const width = (e: (typeof rows)[number]) => widthLabel(e.fabric_width);
+            const range = rows[0].size_range;
+            const rangeSizes = sizesInRange(range, charts.yardage_chart, sizes);
             return (
               <SizeChart
-                key={`${rows[0].material}|${rows[0].view ?? ""}`}
-                title={[rows[0].material, view(rows[0].view), sharedNap].filter(Boolean).join(", ")}
-                sizes={sizes}
-                rows={gridRows(rows, sizes, (e) => (sharedNap !== null ? width(e) : [width(e), e.nap].filter(Boolean).join(", ")))}
+                key={`${rows[0].material}|${rows[0].view ?? ""}|${range ?? ""}`}
+                title={[rows[0].material, view(rows[0].view), sharedNap, range ? `sizes ${range}` : null].filter(Boolean).join(", ")}
+                sizes={rangeSizes}
+                rows={gridRows(rows, rangeSizes, (e) => (sharedNap !== null ? width(e) : [width(e), e.nap].filter(Boolean).join(", ")))}
               />
             );
           })}
@@ -96,16 +99,35 @@ export function PatternCharts({
 
       {charts_ && charts.body_measurement_chart.length > 0 && (
         <Section title="Body measurements" note={chartNotes.body_measurement_chart ?? chartNote} headingLevel={headingLevel}>
-          <SizeChart sizes={sizes} rows={gridRows(charts.body_measurement_chart, sizes, (e) => measurementName(e.measurement_type))} />
+          {groupsOf(charts.body_measurement_chart, (e) => e.size_range ?? "").map((rows) => {
+            const range = rows[0].size_range;
+            const rangeSizes = sizesInRange(range, charts.body_measurement_chart, sizes);
+            return (
+              <SizeChart
+                key={range ?? ""}
+                title={range ? `Sizes ${range}` : null}
+                sizes={rangeSizes}
+                rows={gridRows(rows, rangeSizes, (e) => measurementName(e.measurement_type))}
+              />
+            );
+          })}
         </Section>
       )}
 
       {charts_ && charts.finished_measurements.length > 0 && (
         <Section title="Finished garment measurements" note={chartNotes.finished_measurements ?? chartNote} headingLevel={headingLevel}>
-          <SizeChart
-            sizes={sizes}
-            rows={gridRows(charts.finished_measurements, sizes, (e) => (e.view ? `${e.view} ${e.measurement}` : e.measurement))}
-          />
+          {groupsOf(charts.finished_measurements, (e) => e.size_range ?? "").map((rows) => {
+            const range = rows[0].size_range;
+            const rangeSizes = sizesInRange(range, charts.finished_measurements, sizes);
+            return (
+              <SizeChart
+                key={range ?? ""}
+                title={range ? `Sizes ${range}` : null}
+                sizes={rangeSizes}
+                rows={gridRows(rows, rangeSizes, (e) => (e.view ? `${e.view} ${e.measurement}` : e.measurement))}
+              />
+            );
+          })}
         </Section>
       )}
     </div>

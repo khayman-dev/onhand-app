@@ -72,15 +72,15 @@ join (values
   ('pattern', 'fabric_recommendations', 'Fabric recommendations',    'structured', true,  null,           null,
      '{"shape": "fabric_recommendation", "fields": ["fiber", "construction", "fabric_type", "stretch_percent", "weight", "view", "note"], "uses_attributes_of": "fabric"}', 8),
   ('pattern', 'yardage_chart',          'Yardage chart',             'structured', true,  null,           null,
-     '{"shape": "yardage_entry", "fields": ["material", "size", "view", "fabric_width", "nap", "amount", "unit", "original_text"]}', 9),
+     '{"shape": "yardage_entry", "fields": ["material", "size", "size_range", "view", "fabric_width", "nap", "amount", "unit", "original_text"]}', 9),
   ('pattern', 'body_measurement_chart', 'Body measurement chart',    'structured', true,  null,           null,
-     '{"shape": "body_measurement_entry", "fields": ["size", "measurement_type", "amount", "amount_min", "unit", "original_text"], "measurement_type_list": "measurement_type"}', 10),
+     '{"shape": "body_measurement_entry", "fields": ["size", "size_range", "measurement_type", "amount", "amount_min", "unit", "original_text"], "measurement_type_list": "measurement_type"}', 10),
   ('pattern', 'notions_required',       'Notions required',          'structured', true,  null,           null,
      '{"shape": "notion_requirement", "fields": ["notion_type", "quantity", "measurements", "view", "note"]}', 11),
   ('pattern', 'sizes',                  'Sizes',                     'text',       true,  null,           null, '{}', 12),
   ('pattern', 'pattern_link',           'Pattern link',              'url',        false, null,           null, '{}', 13),
   ('pattern', 'finished_measurements',  'Finished garment measurements', 'structured', true, null,         null,
-     '{"shape": "finished_measurement_entry", "fields": ["size", "view", "measurement", "amount", "amount_min", "unit", "original_text"]}', 14),
+     '{"shape": "finished_measurement_entry", "fields": ["size", "size_range", "view", "measurement", "amount", "amount_min", "unit", "original_text"]}', 14),
 
   -- Interfacing
   ('interfacing', 'application',  'Application',  'list',        false, 'interfacing_application',  null,                      '{"title": 2}', 1),
