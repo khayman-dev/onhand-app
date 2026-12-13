@@ -1,4 +1,5 @@
 import type { Addon } from "@/core/extensions/registry";
+import { loadProjectsAvailability, readPrepared } from "./availability";
 import { projectsConfig } from "./config";
 
 /**
@@ -6,13 +7,16 @@ import { projectsConfig } from "./config";
  * suggestions, and matching (requirements Section 7B).
  *
  * Add-on code may use core code. It connects to core screens only through
- * the extension registry. Features arrive in M4 (people and sizes) and M5
- * (projects, matching, and the allocated status).
+ * the extension registry. It's offered only for collection types with
+ * matching and size rules (MOD-3): with none, it adds nothing.
  */
 export const projectsAddon: Addon = {
   key: projectsConfig.key,
   displayName: projectsConfig.displayName,
-  register(points) {
+  prepare: loadProjectsAvailability,
+  register(points, prepared) {
+    const { collectionTypeIds } = readPrepared(prepared);
+    if (collectionTypeIds.length === 0) return;
     // The people you sew for and their measurements (M4, MEAS-1).
     points.addNavEntry({ key: "people", label: "People", href: "/people", order: 10 });
     // Sizes suggested for a person from a pattern's body measurement chart (M4, SIZE-1).
@@ -20,6 +24,7 @@ export const projectsAddon: Addon = {
       key: "sizes",
       label: "Sizes for a person",
       itemTypes: ["pattern"],
+      collectionTypeIds,
       href: (itemId) => `/items/${itemId}/sizes`,
     });
     // M5 adds projects, the allocated status, panels, and actions.

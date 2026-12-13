@@ -1,4 +1,6 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { collectionTypesWithRules } from "@/modules/projects/availability";
 import { buildRegistry } from "@/app/addons";
 import { createRegistry, type Addon } from "@/core/extensions/registry";
 import { coreStatuses } from "@/core/items/status";
@@ -59,16 +61,75 @@ describe("app shell", () => {
     expect(projectsAddon.key).toBe("projects");
   });
 
+  // Sewing has matching and size rules; knitting, in these tests, has none.
+  const sewing = "sewing-id";
+  const prepared = { projects: { collectionTypeIds: [sewing] } };
+  const on = () => buildRegistry(new Set(["projects"]), prepared);
+
   it("adds People to the navigation only when the add-on is on (MEAS-1, MOD-2)", () => {
-    expect(buildRegistry(new Set(["projects"])).navEntries()).toEqual([{ key: "people", label: "People", href: "/people", order: 10 }]);
-    expect(buildRegistry(new Set()).navEntries()).toEqual([]);
+    expect(on().navEntries()).toEqual([{ key: "people", label: "People", href: "/people", order: 10 }]);
+    expect(buildRegistry(new Set(), prepared).navEntries()).toEqual([]);
   });
 
-  it("offers sizes for a person on patterns only when the add-on is on (SIZE-1, MOD-2)", () => {
-    const on = buildRegistry(new Set(["projects"]));
-    expect(on.itemActions("pattern").map((a) => [a.label, a.href("p1")])).toEqual([["Sizes for a person", "/items/p1/sizes"]]);
-    expect(on.itemActions("fabric")).toEqual([]);
-    expect(buildRegistry(new Set()).itemActions("pattern")).toEqual([]);
+  it("offers sizes for a person on sewing patterns only when the add-on is on (SIZE-1, MOD-2)", () => {
+    expect(on().itemActions("pattern", sewing).map((a) => [a.label, a.href("p1")])).toEqual([["Sizes for a person", "/items/p1/sizes"]]);
+    expect(on().itemActions("fabric", sewing)).toEqual([]);
+    expect(buildRegistry(new Set(), prepared).itemActions("pattern", sewing)).toEqual([]);
+  });
+
+  it("offers the add-on only for collection types with matching and size rules (MOD-3)", () => {
+    expect(on().itemActions("pattern", "knitting-id")).toEqual([]);
+    const none = buildRegistry(new Set(["projects"]), { projects: { collectionTypeIds: [] } });
+    expect(none.navEntries()).toEqual([]);
+    expect(none.itemActions("pattern", sewing)).toEqual([]);
+    // With nothing read, the add-on adds nothing rather than everything.
+    expect(buildRegistry(new Set(["projects"])).navEntries()).toEqual([]);
+  });
+
+  it("with the add-on off, the core has only its own statuses, and nothing added (MOD-2)", () => {
+    const off = buildRegistry(new Set(), prepared);
+    expect(off.addonKeys()).toEqual([]);
+    expect(off.navEntries()).toEqual([]);
+    expect(off.itemDetailPanels()).toEqual([]);
+    expect(off.searchFilters()).toEqual([]);
+    expect(off.exportSections()).toEqual([]);
+    expect(off.statuses()).toEqual(coreStatuses);
+    for (const type of ["fabric", "pattern", "interfacing", "thread", "zipper", "buttons", "notion"]) {
+      expect(off.itemActions(type, sewing)).toEqual([]);
+    }
+  });
+});
+
+describe("add-on screens can't be reached with the add-on off (MOD-2)", () => {
+  // Every screen the add-on owns checks the add-on is on and offered before showing anything.
+  const screens = [
+    "src/app/people/page.tsx",
+    "src/app/people/new/page.tsx",
+    "src/app/people/[id]/page.tsx",
+    "src/app/people/[id]/edit/page.tsx",
+    "src/app/people/[id]/measure/page.tsx",
+    "src/app/people/[id]/measurements/[recordId]/page.tsx",
+    "src/app/items/[id]/sizes/page.tsx",
+  ];
+
+  it("lists every add-on screen", () => {
+    const found = [
+      ...readdirSync("src/app/people", { recursive: true, encoding: "utf8" })
+        .filter((f) => f.endsWith("page.tsx"))
+        .map((f) => `src/app/people/${f}`),
+      ...(existsSync("src/app/items/[id]/sizes/page.tsx") ? ["src/app/items/[id]/sizes/page.tsx"] : []),
+    ];
+    expect(found.sort()).toEqual([...screens].sort());
+  });
+
+  it.each(screens)("%s checks the add-on", (file) => {
+    expect(readFileSync(file, "utf8")).toMatch(/await requireProjectsAddon\(supabase\)/);
+  });
+
+  it("the check refuses when the add-on is off or offered for nothing", () => {
+    const access = readFileSync("src/app/people/access.ts", "utf8");
+    expect(access).toMatch(/isAddonEnabled\(supabase, projectsConfig\.key\)\)\) notFound\(\)/);
+    expect(access).toMatch(/collectionTypeIds\.length === 0\) notFound\(\)/);
   });
 });
 
@@ -102,5 +163,20 @@ describe("extension registry", () => {
       register: (points) => points.addStatus({ value: "used", label: "Used again" }),
     };
     expect(() => registry.register(clash)).toThrow(/already exists/);
+  });
+});
+
+describe("which collection types have the add-on (MOD-3)", () => {
+  it("needs both matching and size rules, from defaults or the user's own", () => {
+    expect(
+      collectionTypesWithRules([
+        { collection_type_id: "sewing", key: "size" },
+        { collection_type_id: "sewing", key: "match" },
+        { collection_type_id: "sewing", key: "size" },
+        { collection_type_id: "knitting", key: "size" },
+        { collection_type_id: "printing", key: "match" },
+      ]),
+    ).toEqual(["sewing"]);
+    expect(collectionTypesWithRules([])).toEqual([]);
   });
 });

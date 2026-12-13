@@ -37,9 +37,10 @@ async function PatternSizes({ params }: { params: PageProps<"/items/[id]/sizes">
   const { id } = await params;
   await connection();
   const supabase = await createClient();
-  await requireProjectsAddon(supabase);
+  const offeredFor = await requireProjectsAddon(supabase);
   const [item, itemTypes] = await Promise.all([getItem(supabase, id), getItemTypes(supabase)]);
-  if (!item) notFound();
+  // Only for collection types with matching and size rules (MOD-3).
+  if (!item || !offeredFor.includes(item.collectionTypeId)) notFound();
   const type = itemTypes.find((t) => t.id === item.itemTypeId);
   if (type?.key !== "pattern") notFound();
 
