@@ -7,7 +7,7 @@ import type { BodyMeasurementEntry, FinishedMeasurementEntry, SleeveCharts, Yard
 import { amountOnly, widthLabel } from "@/core/attributes/chartGrid";
 import { viewCaption } from "@/core/attributes/patternViews";
 import type { Lists } from "@/core/attributes/types";
-import { confirmCheck, setCheckText, type CheckItem, type SpotCheck } from "@/core/capture/spotCheck";
+import { confirmCheck, setCheckText, type ChartKey, type CheckItem, type SpotCheck } from "@/core/capture/spotCheck";
 
 const chartNames = {
   yardage_chart: "Yardage chart",
@@ -19,7 +19,8 @@ const chartNames = {
  * The spot check (CAP-6, decision 0014): one entry the app picked from each
  * chart, plus any entry its consistency checks flagged. The user compares
  * each with the photos and confirms it or types the right amount. A chart is
- * saved marked spot-checked once all its entries here are confirmed.
+ * saved marked spot-checked once all its entries here are confirmed. Charts
+ * that came from the pattern's website are compared with the website.
  */
 export function SpotCheckPanel({
   check,
@@ -28,6 +29,8 @@ export function SpotCheckPanel({
   onCharts,
   lists,
   photos,
+  websiteCharts = [],
+  websiteLink = null,
   disabled,
 }: {
   check: SpotCheck;
@@ -37,6 +40,10 @@ export function SpotCheckPanel({
   lists: Lists;
   /** Preview addresses of the photos, to compare with. */
   photos: string[];
+  /** Charts read from the pattern's website rather than the photos. */
+  websiteCharts?: ChartKey[];
+  /** The website, to compare those charts with. */
+  websiteLink?: string | null;
   disabled: boolean;
 }) {
   const [bigPhoto, setBigPhoto] = useState<number | null>(null);
@@ -54,7 +61,13 @@ export function SpotCheckPanel({
       <div>
         <h3 className="text-body font-medium">Spot-check the charts</h3>
         <p className="mt-1 text-small text-muted">
-          Compare {check.items.length === 1 ? "this entry" : `these ${check.items.length} entries`} with the photos, then
+          Compare {check.items.length === 1 ? "this entry" : `these ${check.items.length} entries`} with the{" "}
+          {check.items.some((i) => websiteCharts.includes(i.chart))
+            ? check.items.every((i) => websiteCharts.includes(i.chart))
+              ? "website"
+              : "photos or website, as marked"
+            : "photos"}
+          , then
           confirm or correct each. Charts you check are saved as spot-checked; the rest are saved as not checked yet.
           {done > 0 && ` ${done} of ${check.items.length} done.`}
         </p>
@@ -86,6 +99,17 @@ export function SpotCheckPanel({
           <li key={`${item.chart}-${item.index}-${item.reason}`} className="flex flex-col gap-2 rounded-lg bg-background p-3">
             <p className="text-small text-muted">
               {chartNames[item.chart]}
+              {websiteCharts.includes(item.chart) &&
+                (websiteLink ? (
+                  <>
+                    {" · "}
+                    <a href={websiteLink} target="_blank" rel="noreferrer" className="underline">
+                      from the website
+                    </a>
+                  </>
+                ) : (
+                  " · from the website"
+                ))}
               {item.reason === "flag" && <span className="text-danger"> · {item.why}</span>}
             </p>
             <p className="text-body">{describe(item, charts, lists)}</p>

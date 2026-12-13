@@ -9,7 +9,7 @@ import { readFound } from "@/core/capture/patternRead";
 import { startPatternRead, type PatternRead as PatternReadResult, type PatternReadFailure } from "@/core/capture/readPattern";
 import { keepScreenOn } from "@/core/capture/wakeLock";
 import { startPhotoReview, type Review } from "@/core/voice/review";
-import type { SpotCheck } from "@/core/capture/spotCheck";
+import type { ChartKey, SpotCheck } from "@/core/capture/spotCheck";
 import { RetakeTips } from "./RetakeTips";
 import { ReviewPanel } from "./ReviewPanel";
 import { SpotCheckPanel } from "./SpotCheckPanel";
@@ -18,7 +18,8 @@ import { WebsiteFinder } from "./WebsiteFinder";
 /**
  * Reads a pattern from its photos on Add an item (CAP-4). The short details
  * are reviewed before saving, like voice entry (CAP-6), and the app looks
- * for the pattern's website to confirm as its Pattern link (CAP-11). The views, fabric
+ * for the pattern's website to confirm as its Pattern link (CAP-11), then
+ * reads it to fill in what the photos didn't have (CAP-5). The views, fabric
  * recommendations, notions, and charts are shown as read, and the charts are
  * saved marked "not checked yet" until the spot check arrives (decision 0014).
  *
@@ -37,6 +38,8 @@ export function PatternRead({
   onReview,
   onAddOwn,
   onWorking,
+  onWebsiteRead,
+  websiteCharts,
   disabled,
 }: {
   photos: Blob[];
@@ -53,7 +56,11 @@ export function PatternRead({
   onReview: (review: Review | null) => void;
   onAddOwn: (listKey: string, label: string) => Promise<ListValue>;
   /** What the read is doing, which saving waits for. */
-  onWorking: (working: "reading" | "searching" | null) => void;
+  onWorking: (working: PatternWork) => void;
+  /** The confirmed website's read, to combine with the photo read. Returns what it added, in words. */
+  onWebsiteRead: (read: PatternReadResult) => string;
+  /** Charts that came from the website, which the spot check compares with the website. */
+  websiteCharts: ChartKey[];
   disabled: boolean;
 }) {
   const [reading, setReading] = useState(false);
@@ -66,9 +73,9 @@ export function PatternRead({
   // correction in the spot check changes the read but isn't a new one.
   const [readNumber, setReadNumber] = useState(0);
 
-  // A website search after the read, which saving also waits for (CAP-11).
-  const [searching, setSearching] = useState(false);
-  useEffect(() => onWorking(reading ? "reading" : searching ? "searching" : null), [reading, searching, onWorking]);
+  // Finding and reading the website after the read, which saving also waits for (CAP-11).
+  const [website, setWebsite] = useState<"searching" | "website" | null>(null);
+  useEffect(() => onWorking(reading ? "reading" : website), [reading, website, onWorking]);
 
   // Keeps the screen on while reading. The phone drops the lock when the
   // screen is hidden, so it's asked for again on coming back.
@@ -158,7 +165,14 @@ export function PatternRead({
           )}
           <ReviewPanel review={review} onChange={onReview} onAddOwn={onAddOwn} disabled={disabled} />
           {/* A new search for each read (CAP-11). */}
-          <WebsiteFinder key={readNumber} review={review} onReview={onReview} onSearching={setSearching} disabled={disabled} />
+          <WebsiteFinder
+            key={readNumber}
+            review={review}
+            onReview={onReview}
+            onWorking={setWebsite}
+            onWebsiteRead={onWebsiteRead}
+            disabled={disabled}
+          />
           {spotCheck && (
             <SpotCheckPanel
               check={spotCheck}
@@ -167,10 +181,13 @@ export function PatternRead({
               onCharts={onChartsCorrected}
               lists={read.lists}
               photos={photoPreviews}
+              websiteCharts={websiteCharts}
+              websiteLink={typeof review.values.pattern_link === "string" ? review.values.pattern_link : null}
               disabled={disabled}
             />
           )}
-          {readFound(read.proposal) === "no_charts" && (
+          {/* Not while the website may still have the charts. */}
+          {readFound(read.proposal) === "no_charts" && website === null && (
             <div className="flex flex-col gap-2 rounded-xl border border-line p-4">
               <h3 className="text-body font-medium">No charts found</h3>
               <p className="text-small">
@@ -201,6 +218,9 @@ export function PatternRead({
     </div>
   );
 }
+
+/** What a pattern read is doing: reading the photos, finding the website, or reading it. */
+export type PatternWork = "reading" | "searching" | "website" | null;
 
 /** How many of the three charts have entries. */
 function countCharts(read: PatternReadResult): number {
