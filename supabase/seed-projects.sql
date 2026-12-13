@@ -23,10 +23,25 @@ cross join (values
     "between_sizes": "suggest_larger_and_show_both",
     "measurements_by_garment_type": {
       "top": ["bust"],
-      "pants": ["waist", "hip"],
-      "skirt": ["waist", "hip"],
-      "dress": ["bust", "waist", "hip"]
-    }
+      "coat": ["bust"],
+      "jacket": ["bust"],
+      "dress": ["bust", "hip"],
+      "pants": ["hip"],
+      "skirt": ["hip"],
+      "shorts": ["hip"]
+    },
+    "fitting_by_garment_type": {
+      "top": ["waist", "hip"],
+      "coat": ["waist", "hip"],
+      "jacket": ["waist", "hip"],
+      "dress": ["waist"],
+      "pants": ["waist"],
+      "skirt": ["waist"],
+      "shorts": ["waist"]
+    },
+    "other_garment_types": ["bust", "hip", "waist"],
+    "also_when_listed": {"bust": ["high_bust"]},
+    "shown_order": ["high_bust", "bust", "waist", "hip"]
   }'),
   ('match', '{
     "description": "Rule-based matching (MATCH-1 to MATCH-8)",

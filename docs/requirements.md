@@ -24,6 +24,7 @@
 - Added CAP-11 and moved CAP-5 into the plan before M4 (2026-12-07, product owner, decision 0018): the app reads a pattern's website, including its linked size and fabric chart PDFs, and can propose the website from a photo of the pattern. Many PDF patterns have no sleeve with charts.
 - Moved adding a pattern from a pasted link to Later (2026-12-13, product owner, decision 0019). The website read stays, reached from a photo through CAP-11, so CAP-5 keeps its priority for links the app proposes and the user confirms.
 - Pattern charts with two size ranges that share sizes, such as 00-16 and 12-30, or B cup and D cup ranges, keep each entry's range label, from photos and websites. Charts with one range have no label (Section 6, 2026-12-07, product owner).
+- Size rules (Section 7B, 2026-12-13, product owner): tops, coats, jackets, and dresses are picked mainly by bust, and pants, skirts, and shorts by full hip. Dresses also use hip. Waist is adjusted in fitting, so it's a fitting note and never picks the size. High bust counts only when the pattern's chart lists it. Changed the skirt example in Section 8 to match.
 - Changed CAP-6 (2026-11-29): pattern charts are spot-checked, not reviewed entry by entry. The user confirms one entry per chart plus any entries the app flags. Added two Section 8 examples.
 - Changed what a saved item needs (Section 6, 2026-11-29): a name, photo, attribute value, notes, or spoken description text, not only a name or photo, so an item described by voice can be saved without a photo. Items with no name show a title built from their attributes.
 
@@ -542,7 +543,9 @@ The add-on adds DATA-3 and DATA-4 for people and body measurements.
 
 - A size fits a measurement when the person's measurement is equal to or less than the chart value, within the tolerance in the Units of measure section.
 - When a measurement falls between two sizes, the app suggests the larger size and shows both.
-- Measurements compared depend on garment type. Tops use bust. Pants and skirts use waist and hip. Dresses use bust, waist, and hip. The user can change these rules.
+- The measurements that pick the size depend on garment type. Tops, coats, and jackets use bust. Pants, skirts, and shorts use full hip. Dresses use bust and hip. Other garment types use bust, or hip when the chart has no bust. The user can change these rules (2026-12-13, product owner).
+- High bust is compared along with bust only when the pattern's body measurement chart lists it. Most charts give bust alone (2026-12-13, product owner).
+- Waist is easy to adjust in fitting, so it never picks the size. The app shows the size the waist fits as a fitting note, and the same for hip on tops, coats, and jackets. Other fitting measurements, such as back waist length, never pick a size (2026-12-13, product owner).
 - When measurements fit different sizes, the app selects each of those sizes. Yardage then follows the match rule for several sizes.
 - If a needed measurement is blank, or the chart has no value for it, the app states what is missing and makes its suggestion from the remaining measurements. If none remain, it makes no suggestion.
 - If a measurement is larger than every size on the chart, the app says so and makes no suggestion for that measurement.
@@ -687,7 +690,7 @@ Common fabric widths, for reference:
 | Same pattern is used for two people. | Each project keeps its own person, snapshot, size, and yardage. |
 | User's hip is recorded as 112 cm. Chart lists hip 44 in for a size. | That size fits, since 44 in is about 111.8 cm and the difference is within tolerance. The record still displays 112 cm. |
 | Bust fits size 12 and hip fits size 14 on a dress pattern. | The app selects sizes 12 and 14, states why, and uses the larger yardage. |
-| Skirt pattern, with waist and hip recorded but no bust. | The app suggests a size from waist and hip and doesn't report bust as missing. |
+| Skirt pattern, with waist and hip recorded but no bust. | The app suggests a size from hip, shows the size the waist fits as a fitting note, and doesn't report bust as missing. |
 | Pattern has no body measurement chart. | The app makes no suggestion, states that the chart is missing, and lets the user choose a size. |
 | Draft project has a hip measurement dated 8 months ago, using the default age. | The project shows an alert with the measurement's date. |
 | User records a newer hip measurement while a draft project uses an older one. | The app offers to update the snapshot and shows any change in size and yardage first. |
