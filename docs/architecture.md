@@ -364,7 +364,7 @@ Each craft's documents have their own layouts and quirks. Sewing patterns have y
 
   | Site | Charts | Result |
   |---|---|---|
-  | Seamwork | Linked PDF, imperial and metric, sizes 00–16 and 12–30 | Works. Two size ranges need labels. |
+  | Seamwork | Linked PDF, imperial and metric, sizes 00–16 and 12–30 | Works. Each entry keeps its size range, and the charts show one table per range (#68). |
   | Closet Core | Page or linked PDF | Works. "Full bust" and "Hips" now match (measurement name list). |
   | Helen's Closet | Linked PDF, also linked from an older address. The inch chart is printed again as a "Choosing a size" example. | Works, after reading the PDF once and the example once. Search links from the shop are about 700 characters and are shortened. The Elliot chart prints "36-35" for hips at 4-6, a typo the checks flag. |
   | Sew Over It | Images in the product photo gallery: body measurements and finished garment in inches, fabric in metres with widths in cm | Works, from the chart pictures in the gallery (#66). |
