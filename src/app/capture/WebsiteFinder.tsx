@@ -22,7 +22,18 @@ type State =
  * The confirmed page becomes the Pattern link in the review (CAP-5). One per
  * read: the screen gives it a new key for each read.
  */
-export function WebsiteFinder({ review, onReview, disabled }: { review: Review; onReview: (review: Review) => void; disabled: boolean }) {
+export function WebsiteFinder({
+  review,
+  onReview,
+  onSearching,
+  disabled,
+}: {
+  review: Review;
+  onReview: (review: Review) => void;
+  /** Told while a search runs, so saving waits for it. */
+  onSearching: (searching: boolean) => void;
+  disabled: boolean;
+}) {
   // Searched once, as soon as the read is in, with the details it found.
   const [first] = useState<PatternDetails | null>(() => (shouldFindWebsite(review) ? searchDetails(review) : null));
   const [state, setState] = useState<State>(first ? { status: "searching" } : { status: "off" });
@@ -43,6 +54,12 @@ export function WebsiteFinder({ review, onReview, disabled }: { review: Review; 
     if (first) void run(first);
   }, [first]);
 
+  const searching = state.status === "searching";
+  useEffect(() => {
+    onSearching(searching);
+    return () => onSearching(false);
+  }, [searching, onSearching]);
+
   function choose(link: WebsiteLink) {
     onReview(withPatternLink(review, link.url));
     setState({ status: "chosen", url: link.url });
@@ -61,10 +78,15 @@ export function WebsiteFinder({ review, onReview, disabled }: { review: Review; 
     case "dismissed":
       return null;
     case "searching":
+      // Easy to see, so it's clear there's something to wait for.
       return (
-        <p className="text-small text-subtle" role="status">
-          Looking for the pattern&apos;s website…
-        </p>
+        <div className="flex flex-col gap-1 rounded-xl border border-line p-4" role="status" aria-live="polite">
+          <p className="flex items-center gap-2 text-body font-medium">
+            <span aria-hidden className="size-3 shrink-0 animate-pulse rounded-full bg-primary" />
+            Looking for the pattern&apos;s website…
+          </p>
+          <p className="text-small text-muted">This can take up to a minute. Save waits until it&apos;s done.</p>
+        </div>
       );
     case "chosen":
       return (

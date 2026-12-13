@@ -70,7 +70,8 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
   const [photoReview, setPhotoReview] = useState<Review | null>(null);
   // The user's pick where the photos and the spoken description disagree (VOICE-7).
   const [choices, setChoices] = useState<Record<string, Choice>>({});
-  const [readingPattern, setReadingPattern] = useState(false);
+  // What the pattern read is doing, which saving waits for: reading the photos or finding the website.
+  const [readingPattern, setReadingPattern] = useState<"reading" | "searching" | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   // Preselect the last item type used on this device, until the user picks one.
@@ -312,6 +313,27 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
             )}
           </section>
 
+          {/* Right under the photos, so reading them is the next thing in view. */}
+          {isPattern && photos.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-label text-muted">Pattern details</h2>
+              <PatternRead
+                photos={photos.map((p) => p.prepared.photo)}
+                read={patternRead}
+                onRead={onPatternRead}
+                onChartsCorrected={onChartsCorrected}
+                photoPreviews={photos.map((p) => p.preview)}
+                spotCheck={spotCheck}
+                onSpotCheck={setSpotCheck}
+                review={photoReview}
+                onReview={onPhotoReview}
+                onAddOwn={addOwn}
+                onWorking={setReadingPattern}
+                disabled={step === "saving"}
+              />
+            </section>
+          )}
+
           <section>
             <h2 className="mb-3 text-label text-muted">Description (optional)</h2>
             <VoiceDescription
@@ -332,25 +354,6 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
             )}
           </section>
 
-          {isPattern && photos.length > 0 && (
-            <section>
-              <h2 className="mb-3 text-label text-muted">Pattern details</h2>
-              <PatternRead
-                photos={photos.map((p) => p.prepared.photo)}
-                read={patternRead}
-                onRead={onPatternRead}
-                onChartsCorrected={onChartsCorrected}
-                photoPreviews={photos.map((p) => p.preview)}
-                spotCheck={spotCheck}
-                onSpotCheck={setSpotCheck}
-                review={photoReview}
-                onReview={onPhotoReview}
-                onAddOwn={addOwn}
-                onWorking={setReadingPattern}
-                disabled={step === "saving"}
-              />
-            </section>
-          )}
 
           {valueConflicts.length > 0 && (
             <ChooseValues
@@ -390,8 +393,8 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
                 Cancel
               </BackButton>
             )}
-            <Button size="large" className="flex-1" onClick={onSave} disabled={!hasContent || !typeId || busy || describing || readingPattern}>
-              {step === "saving" ? "Saving…" : describing ? "Interpreting recording…" : readingPattern ? "Reading pattern…" : photos.length > 1 ? `Save with ${photos.length} photos` : "Save"}
+            <Button size="large" className="flex-1" onClick={onSave} disabled={!hasContent || !typeId || busy || describing || readingPattern !== null}>
+              {step === "saving" ? "Saving…" : describing ? "Interpreting recording…" : readingPattern === "reading" ? "Reading pattern…" : readingPattern === "searching" ? "Finding website…" : photos.length > 1 ? `Save with ${photos.length} photos` : "Save"}
             </Button>
           </ActionBar>
         </>

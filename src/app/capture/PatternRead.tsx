@@ -52,7 +52,8 @@ export function PatternRead({
   review: Review | null;
   onReview: (review: Review | null) => void;
   onAddOwn: (listKey: string, label: string) => Promise<ListValue>;
-  onWorking: (working: boolean) => void;
+  /** What the read is doing, which saving waits for. */
+  onWorking: (working: "reading" | "searching" | null) => void;
   disabled: boolean;
 }) {
   const [reading, setReading] = useState(false);
@@ -65,7 +66,9 @@ export function PatternRead({
   // correction in the spot check changes the read but isn't a new one.
   const [readNumber, setReadNumber] = useState(0);
 
-  useEffect(() => onWorking(reading), [reading, onWorking]);
+  // A website search after the read, which saving also waits for (CAP-11).
+  const [searching, setSearching] = useState(false);
+  useEffect(() => onWorking(reading ? "reading" : searching ? "searching" : null), [reading, searching, onWorking]);
 
   // Keeps the screen on while reading. The phone drops the lock when the
   // screen is hidden, so it's asked for again on coming back.
@@ -155,7 +158,7 @@ export function PatternRead({
           )}
           <ReviewPanel review={review} onChange={onReview} onAddOwn={onAddOwn} disabled={disabled} />
           {/* A new search for each read (CAP-11). */}
-          <WebsiteFinder key={readNumber} review={review} onReview={onReview} disabled={disabled} />
+          <WebsiteFinder key={readNumber} review={review} onReview={onReview} onSearching={setSearching} disabled={disabled} />
           {spotCheck && (
             <SpotCheckPanel
               check={spotCheck}
