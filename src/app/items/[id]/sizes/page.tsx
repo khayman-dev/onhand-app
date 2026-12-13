@@ -7,6 +7,7 @@ import { ButtonLink } from "@/components/Button";
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { brand } from "@/config/brand";
 import { getAttributeDefinitions, getLists } from "@/core/attributes/load";
+import { sizeOrder } from "@/core/attributes/chartGrid";
 import { chartsFromAttributes } from "@/core/capture/patternRead";
 import { getItemTypes } from "@/core/capture/itemTypes";
 import { getItem } from "@/core/items/browse";
@@ -86,6 +87,9 @@ async function PatternSizes({ params }: { params: PageProps<"/items/[id]/sizes">
           types={(lists[measurementTypeListKey] ?? []).map((t) => ({ value: t.value, label: t.label }))}
           rules={rules}
           patternSizes={yardageSizes.length > 0 ? yardageSizes : listedSizes}
+          yardageChart={saved?.charts.yardage_chart ?? []}
+          views={saved?.charts.views ?? []}
+          sizeOrder={sizeOrder(chart, saved?.charts.yardage_chart ?? [])}
         />
       ) : (
         <p>Size suggestions aren&rsquo;t set up for this kind of pattern.</p>
