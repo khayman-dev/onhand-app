@@ -53,6 +53,7 @@ async function ProjectView({ params }: { params: PageProps<"/projects/[id]">["pa
         id: c.id,
         kind: "stash",
         itemId: item.id,
+        href: `/items/${item.id}?from=${encodeURIComponent(`/projects/${project.id}`)}`,
         title: itemTitle(item, type, stash.context.definitions[item.itemTypeId] ?? [], stash.context.lists),
         typeLabel: type,
         status: statusText(item.status),

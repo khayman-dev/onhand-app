@@ -1,3 +1,4 @@
+import { ItemProjects } from "./projects/ItemProjects";
 import type { Addon } from "@/core/extensions/registry";
 import { loadProjectsAvailability, readPrepared } from "./availability";
 import { projectsConfig } from "./config";
@@ -29,6 +30,8 @@ export const projectsAddon: Addon = {
       collectionTypeIds,
       href: (itemId) => `/items/${itemId}/sizes`,
     });
-    // M5 adds projects, the allocated status, panels, and actions.
+    // The projects an item is in, on its page (PROJ-4).
+    points.addItemDetailPanel({ key: "projects", label: "In projects", component: ItemProjects, order: 10 });
+    // M5 adds the allocated status and the match actions.
   },
 };

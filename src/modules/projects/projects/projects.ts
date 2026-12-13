@@ -72,6 +72,18 @@ export async function listProjects(supabase: SupabaseClient): Promise<ProjectSum
 
 const isId = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
 
+/** The projects a stash item is in, most recently changed first. */
+export async function listProjectsForItem(supabase: SupabaseClient, itemId: string): Promise<Project[]> {
+  if (!isId(itemId)) return [];
+  const { data, error } = await supabase
+    .from("projects")
+    .select(`${projectColumns}, project_items!inner(item_id)`)
+    .eq("project_items.item_id", itemId)
+    .order("updated_at", { ascending: false });
+  if (error) throw new Error(`Could not load the item's projects: ${error.message}`);
+  return ((data ?? []) as ProjectRow[]).map(toProject);
+}
+
 /** One project, or null if there's none with that id in the account. */
 export async function getProject(supabase: SupabaseClient, id: string): Promise<Project | null> {
   if (!isId(id)) return null;
