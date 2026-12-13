@@ -36,6 +36,9 @@ Always run on `stash-dev` first. Run on `stash-live` only after the change is me
 | `20261207000000_ai_jobs_website_kinds.sql` | 2026-12-07 | 2026-12-07 |
 | `20261207010000_list_value_aliases.sql` | 2026-12-07 | 2026-12-07 |
 | `20261213000000_chart_size_ranges.sql` (data only) | 2026-12-13 | 2026-12-13 |
+| `migrations-projects/20261213010000_people_and_measurements.sql` | 2026-12-13 | 2026-12-13 |
+| `20261213020000_measurement_types.sql` (data only) | 2026-12-13 | 2026-12-13 |
+| `20261213030000_list_value_descriptions.sql` | 2026-12-13 | 2026-12-13 |
 
 ## Accounts
 
