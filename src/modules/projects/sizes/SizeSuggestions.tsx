@@ -7,6 +7,7 @@ import type { BodyMeasurementEntry, YardageEntry } from "@/core/ai/readPatternSl
 import type { PatternView } from "@/core/attributes/patternViews";
 import type { SelectedSizes, Selection } from "@/modules/projects/rules/yardage";
 import { suggestSizes, type PersonMeasurement, type SizeRules } from "@/modules/projects/rules/size";
+import { sameGroup, type SavedSizes } from "@/modules/projects/projects/patterns";
 import { garmentGroups, groupSuggested, viewGarments } from "./garments";
 import { Yardage } from "./Yardage";
 import { chartSlice, comparedText, fittingText, listText, noteText, type ChartSlice } from "./explain";
@@ -31,6 +32,21 @@ type Props = {
   views: PatternView[];
   /** All the pattern's sizes in order, to read size groups such as "6-22" in the yardage chart. */
   sizeOrder: string[];
+  /**
+   * In a project, the screen above keeps the choices (PROJ-12, PROJ-13):
+   * the person, and the sizes and views saved before. Without these, nothing
+   * is saved.
+   */
+  saving?: {
+    personId: string | null;
+    onPersonChange: (id: string) => void;
+    /** Where the measurements come from, such as "the measurements copied into this project on Dec 14, 2026". */
+    measurementsFrom: string;
+    sizes: SavedSizes[];
+    onSizesChange: (sizes: SavedSizes[]) => void;
+    views: string[];
+    onViewsChange: (views: string[]) => void;
+  };
 };
 
 /**
@@ -39,8 +55,10 @@ type Props = {
  * start selected, and the user can change them (SIZE-3).
  */
 export function SizeSuggestions(props: Props) {
-  const { people, measurements, chart, rules } = props;
-  const [personId, setPersonId] = useState<string | null>(people.length === 1 ? people[0].id : null);
+  const { people, measurements, chart, rules, saving } = props;
+  const [ownPersonId, setOwnPersonId] = useState<string | null>(people.length === 1 ? people[0].id : null);
+  const personId = saving ? saving.personId : ownPersonId;
+  const setPersonId = saving ? saving.onPersonChange : setOwnPersonId;
   const person = people.find((p) => p.id === personId) ?? null;
 
   const label = (type: string) => props.types.find((t) => t.value === type)?.label ?? type;
@@ -62,7 +80,14 @@ export function SizeSuggestions(props: Props) {
       : [];
 
   const yardage = (selection: Selection) => (
-    <Yardage chart={props.yardageChart} views={props.views} sizeOrder={props.sizeOrder} selection={selection} />
+    <Yardage
+      chart={props.yardageChart}
+      views={props.views}
+      sizeOrder={props.sizeOrder}
+      selection={selection}
+      initialViews={saving?.views}
+      onViewsChange={saving?.onViewsChange}
+    />
   );
 
   // On a pattern with garments sized differently, such as a jacket by bust and
@@ -114,6 +139,8 @@ export function SizeSuggestions(props: Props) {
           key="none"
           groups={[{ key: "", garments: null, title: null, range: null, sizes: props.patternSizes, suggested: [] }]}
           after={(picked, chosen) => yardage(selectionOf(picked, chosen))}
+          saved={saving?.sizes}
+          onChange={saving?.onSizesChange}
         />
       </div>
     );
@@ -154,8 +181,8 @@ export function SizeSuggestions(props: Props) {
             <p>The chart doesn&rsquo;t give bust or hip, so the app can&rsquo;t suggest a size. Choose one yourself.</p>
           ) : (
             <p className="text-small text-muted">
-              Picked by {listText(suggestion.measurements.map((m) => lower(label(m))))}, from {person.name}&rsquo;s current
-              measurements. A suggestion is a starting point. It doesn&rsquo;t allow for ease, style, or how you like
+              Picked by {listText(suggestion.measurements.map((m) => lower(label(m))))}, from{" "}
+              {saving ? saving.measurementsFrom : `${person.name}’s current measurements`}. A suggestion is a starting point. It doesn&rsquo;t allow for ease, style, or how you like
               it to fit.
             </p>
           )}
@@ -236,7 +263,13 @@ export function SizeSuggestions(props: Props) {
             </p>
           )}
 
-          <SizePicker key={person.id} groups={pickerGroups} after={(picked, chosen) => yardage(selectionOf(picked, chosen))} />
+          <SizePicker
+            key={person.id}
+            groups={pickerGroups}
+            after={(picked, chosen) => yardage(selectionOf(picked, chosen))}
+            saved={saving?.sizes}
+            onChange={saving?.onSizesChange}
+          />
         </>
       )}
     </div>
@@ -325,33 +358,45 @@ type Group = {
 
 /**
  * The sizes to make: the suggested ones start selected, and any can be
- * changed (SIZE-3). Then `after`, such as the yardage, given the sizes
- * selected in each group.
+ * changed (SIZE-3). In a project, sizes saved before start selected
+ * instead, and each change is passed to `onChange` to save (PROJ-12).
+ * Then `after`, such as the yardage, given the sizes selected in each group.
  */
 function SizePicker({
   groups,
   after,
+  saved,
+  onChange,
 }: {
   groups: Group[];
   after: (groups: Group[], chosen: Record<string, string[]>) => ReactNode;
+  saved?: SavedSizes[];
+  onChange?: (sizes: SavedSizes[]) => void;
 }) {
   const [selected, setSelected] = useState<Record<string, string[]>>(() =>
-    Object.fromEntries(groups.map((g) => [g.key, g.suggested])),
+    Object.fromEntries(
+      groups.map((g) => {
+        const before = saved && saved.length > 0 ? saved.find((x) => sameGroup(x, g)) : undefined;
+        return [g.key, before ? before.sizes.filter((size) => g.sizes.includes(size)) : g.suggested];
+      }),
+    ),
   );
   if (groups.every((g) => g.sizes.length === 0)) return null;
-  const toggle = (key: string, size: string) =>
-    setSelected((s) => {
-      const now = s[key] ?? [];
-      return { ...s, [key]: now.includes(size) ? now.filter((x) => x !== size) : [...now, size] };
-    });
+  const toggle = (key: string, size: string) => {
+    const now = selected[key] ?? [];
+    const next = { ...selected, [key]: now.includes(size) ? now.filter((x) => x !== size) : [...now, size] };
+    setSelected(next);
+    onChange?.(groups.map((g) => ({ garments: g.garments, range: g.range, sizes: g.sizes.filter((x) => (next[g.key] ?? []).includes(x)) })));
+  };
 
   return (
     <>
       <section className="flex flex-col gap-2 border-t border-line-soft pt-4">
         <h2 className="text-label text-muted">Sizes to make</h2>
         <p className="text-caption text-subtle">
-          {groups.some((g) => g.suggested.length > 0) ? "Suggested sizes are selected. " : ""}Tap a size to change.
-          Projects will keep your choice; for now it isn&rsquo;t saved.
+          {onChange
+            ? `${saved && saved.length > 0 ? "" : groups.some((g) => g.suggested.length > 0) ? "Suggested sizes are selected. " : ""}Tap a size to change. Your choice is saved with this project.`
+            : `${groups.some((g) => g.suggested.length > 0) ? "Suggested sizes are selected. " : ""}Tap a size to change. To keep a choice, add the pattern to a project and choose its sizes there.`}
         </p>
         {groups.map((g) => (
           <div key={g.key} className="flex flex-col gap-1">

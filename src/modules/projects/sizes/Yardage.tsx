@@ -23,20 +23,27 @@ export function Yardage({
   views,
   sizeOrder,
   selection,
+  initialViews,
+  onViewsChange,
 }: {
   chart: YardageEntry[];
   views: PatternView[];
   sizeOrder: string[];
   selection: Selection;
+  /** In a project, the views saved before (PROJ-12). */
+  initialViews?: string[];
+  /** In a project, saves the views chosen. */
+  onViewsChange?: (views: string[]) => void;
 }) {
   // No view chosen shows every view.
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<string[]>(() => (initialViews ?? []).filter((l) => views.some((v) => v.label === l)));
   const anySize = selection.all.some((s) => s.sizes.length > 0);
   const result = yardageFor(chart, selection, chosen, sizeOrder);
-  const toggle = (label: string) =>
-    setChosen((c) =>
-      c.includes(label) ? c.filter((x) => x !== label) : [...c, label],
-    );
+  const toggle = (label: string) => {
+    const next = chosen.includes(label) ? chosen.filter((x) => x !== label) : [...chosen, label];
+    setChosen(next);
+    onViewsChange?.(next);
+  };
 
   return (
     <section className="flex flex-col gap-3 border-t border-line-soft pt-4">
