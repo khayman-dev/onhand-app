@@ -14,7 +14,7 @@ export type ProjectItemRow =
   | { id: string; kind: "stash"; itemId: string; href: string; title: string; typeLabel: string; status: string | null; thumbnailUrl: string | null }
   | { id: string; kind: "planned"; title: string; typeLabel: string | null };
 
-/** What's in a project. Each can be taken out; a stash item stays in the stash. */
+/** What's in a project. Each can be removed from the project; a stash item stays in the stash. */
 export function ProjectItems({ rows }: { rows: ProjectItemRow[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function ProjectItems({ rows }: { rows: ProjectItemRow[] }) {
       await removeProjectItem(createClient(), id);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The item wasn't taken out.");
+      setError(e instanceof Error ? e.message : "The item wasn't removed from the project.");
     } finally {
       setBusy(null);
     }
@@ -61,8 +61,8 @@ export function ProjectItems({ rows }: { rows: ProjectItemRow[] }) {
                 </span>
               </span>
             )}
-            <Button variant="quiet" size="small" onClick={() => void remove(row.id)} disabled={busy !== null} aria-label={`Take ${row.title} out of the project`}>
-              {busy === row.id ? "…" : "Take out"}
+            <Button variant="quiet" size="small" onClick={() => void remove(row.id)} disabled={busy !== null} aria-label={`Remove ${row.title} from the project`}>
+              {busy === row.id ? "…" : "Remove"}
             </Button>
           </li>
         ))}

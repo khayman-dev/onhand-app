@@ -169,5 +169,5 @@ export async function addPlannedItems(
 /** Takes an item out of a project. A stash item stays in the stash. */
 export async function removeProjectItem(supabase: SupabaseClient, id: string): Promise<void> {
   const { error } = await supabase.from("project_items").delete().eq("id", id);
-  if (error) throw new Error(`The item wasn't taken out: ${error.message}`);
+  if (error) throw new Error(`The item wasn't removed from the project: ${error.message}`);
 }
