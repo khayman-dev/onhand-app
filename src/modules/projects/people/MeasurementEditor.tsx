@@ -129,14 +129,17 @@ export function MeasurementEditor({
         )}
       </div>
 
-      <ActionBar>
-        <ButtonLink href={back} variant="secondary" size="large">
-          Cancel
-        </ButtonLink>
-        <Button type="submit" size="large" className="flex-1" disabled={busy !== null}>
-          {busy === "saving" ? "Saving…" : "Save"}
-        </Button>
-      </ActionBar>
+      {/* While the delete question is open, it's the only choice on screen. */}
+      {!confirmDelete && (
+        <ActionBar>
+          <ButtonLink href={back} variant="secondary" size="large">
+            Cancel
+          </ButtonLink>
+          <Button type="submit" size="large" className="flex-1" disabled={busy !== null}>
+            {busy === "saving" ? "Saving…" : "Save"}
+          </Button>
+        </ActionBar>
+      )}
     </form>
   );
 }
