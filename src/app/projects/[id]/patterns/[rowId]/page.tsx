@@ -6,6 +6,7 @@ import { requireProjectsAddon } from "@/app/people/access";
 import { ButtonLink } from "@/components/Button";
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { brand } from "@/config/brand";
+import { listCurrentMeasurements } from "@/modules/projects/people/measurements";
 import { listPeople } from "@/modules/projects/people/people";
 import { getProjectPattern } from "@/modules/projects/projects/patterns";
 import { ProjectPatternSizes } from "@/modules/projects/projects/ProjectPatternSizes";
@@ -44,6 +45,7 @@ async function ProjectPattern({ params }: { params: PageProps<"/projects/[id]/pa
   const pattern = await loadPatternSizes(supabase, row.itemId, offeredFor);
   if (!pattern) notFound();
   const [people, saved] = await Promise.all([listPeople(supabase), getProjectPattern(supabase, row.id)]);
+  const latest = saved?.personId ? await listCurrentMeasurements(supabase, saved.personId) : [];
 
   return (
     <>
@@ -67,6 +69,7 @@ async function ProjectPattern({ params }: { params: PageProps<"/projects/[id]/pa
           saved={saved}
           rules={pattern.rules}
           pattern={pattern.props}
+          latest={latest.map((m) => ({ measurementType: m.measurementType, originalText: m.originalText, measuredOn: m.measuredOn }))}
         />
       ) : (
         <p>Size suggestions aren&rsquo;t set up for this kind of pattern.</p>

@@ -8,6 +8,7 @@ import type { SizeRules } from "@/modules/projects/rules/size";
 import type { PatternSizeProps } from "@/modules/projects/sizes/patternProps";
 import { SizeSuggestions, type SizePerson } from "@/modules/projects/sizes/SizeSuggestions";
 import { createClient } from "@/lib/supabase/client";
+import { ProjectSnapshot } from "./ProjectSnapshot";
 import { choosePerson, saveSizes, saveViews, snapshotForSizes, type ProjectPattern, type SavedSizes } from "./patterns";
 
 /**
@@ -22,12 +23,15 @@ export function ProjectPatternSizes({
   saved,
   rules,
   pattern,
+  latest,
 }: {
   projectItemId: string;
   people: SizePerson[];
   saved: ProjectPattern | null;
   rules: SizeRules;
   pattern: PatternSizeProps;
+  /** The chosen person's current measurements, to compare with the project's copy (PROJ-15). */
+  latest: { measurementType: string; originalText: string; measuredOn: string | null }[];
 }) {
   const router = useRouter();
   const [copying, setCopying] = useState<string | null>(null);
@@ -76,18 +80,27 @@ export function ProjectPatternSizes({
           Copying {copying}&rsquo;s measurements into the project…
         </p>
       )}
-      {person && !copying && (
-        <p className="text-small text-muted">
-          {saved && saved.snapshot.length > 0
-            ? `${person.name}’s measurements were copied into this project on ${taken}. They stay as they are when ${person.name}’s measurements change.`
-            : `${person.name} had no measurements recorded when chosen.`}
-        </p>
-      )}
       <SizeSuggestions
+        // A new copy of the measurements means new suggestions: start the size picker again from them.
+        key={`${personId ?? ""}|${(saved?.snapshot ?? []).map((m) => `${m.measurementType}=${m.originalText}`).join(",")}`}
         {...pattern}
         rules={rules}
         people={people}
         measurements={personId && saved ? { [personId]: snapshotForSizes(saved.snapshot) } : {}}
+        afterPerson={
+          person && saved && !copying ? (
+            <ProjectSnapshot
+              projectItemId={projectItemId}
+              projectPatternId={saved.id}
+              personId={person.id}
+              personName={person.name}
+              takenOn={taken}
+              snapshot={saved.snapshot}
+              latest={latest}
+              types={pattern.types}
+            />
+          ) : null
+        }
         saving={{
           personId,
           onPersonChange: (id) => void onPersonChange(id),
