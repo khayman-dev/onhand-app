@@ -49,7 +49,10 @@ export function ProjectEditor({ projectId, initial }: { projectId?: string; init
       // Then to its page, where items are added.
       const id = projectId ?? (await addProject(createClient(), result.project));
       if (projectId) await updateProject(createClient(), projectId, result.project);
-      router.replace(`/projects/${id}`);
+      // A new status may mean something for the stash items in it (PROJ-6 to PROJ-8).
+      // The status screen goes on to the project when there's nothing to ask.
+      const statusChanged = projectId && result.project.status !== initial.status;
+      router.replace(statusChanged ? `/projects/${id}/status` : `/projects/${id}`);
       router.refresh();
     } catch (error) {
       setErrors({ form: error instanceof Error ? error.message : "The project wasn't saved." });
