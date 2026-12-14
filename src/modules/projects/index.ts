@@ -32,6 +32,8 @@ export const projectsAddon: Addon = {
     });
     // The projects an item is in, on its page (PROJ-4).
     points.addItemDetailPanel({ key: "projects", label: "In projects", component: ItemProjects, order: 10 });
-    // M5 adds the allocated status and the match actions.
+    // Consumable items set aside for a project in progress or on hold (INV-6).
+    points.addStatus({ value: "allocated", label: "Allocated" });
+    // M5 adds the match actions.
   },
 };

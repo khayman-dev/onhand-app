@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { activeStatuses, type ItemStatusUpdate } from "./statusChange";
 
 /**
  * Projects and what's in them (PROJ-1 to PROJ-4). Part of the Projects and
@@ -109,8 +110,12 @@ export async function updateProject(
 
 /** Deletes a project and what's listed in it. The stash items themselves stay. */
 export async function deleteProject(supabase: SupabaseClient, id: string): Promise<void> {
+  const { data, error: readError } = await supabase.from("project_items").select("item_id").eq("project_id", id).not("item_id", "is", null);
+  if (readError) throw new Error(`The project wasn't deleted: ${readError.message}`);
   const { error } = await supabase.from("projects").delete().eq("id", id);
   if (error) throw new Error(`The project wasn't deleted: ${error.message}`);
+  // Items set aside for it go back to available, unless another project has them.
+  await releaseItems(supabase, (data ?? []).map((r) => r.item_id as string));
 }
 
 /** Something in a project: a stash item, or a planned one not in the stash yet (PROJ-3, PROJ-4). */
@@ -168,6 +173,69 @@ export async function addPlannedItems(
 
 /** Takes an item out of a project. A stash item stays in the stash. */
 export async function removeProjectItem(supabase: SupabaseClient, id: string): Promise<void> {
-  const { error } = await supabase.from("project_items").delete().eq("id", id);
+  const { data, error } = await supabase.from("project_items").delete().eq("id", id).select("item_id");
   if (error) throw new Error(`The item wasn't removed from the project: ${error.message}`);
+  // A stash item set aside for the project goes back to available, unless another project has it.
+  await releaseItems(supabase, (data ?? []).flatMap((r) => (r.item_id ? [r.item_id as string] : [])));
+}
+
+/**
+ * For each item, the other projects in progress or on hold that have it,
+ * by name (INV-6).
+ */
+export async function otherActiveProjects(supabase: SupabaseClient, projectId: string | null, itemIds: string[]): Promise<Map<string, string[]>> {
+  const found = new Map<string, string[]>();
+  if (itemIds.length === 0) return found;
+  let query = supabase
+    .from("project_items")
+    .select("item_id, projects!inner(id, name, status)")
+    .in("item_id", itemIds)
+    .in("projects.status", [...activeStatuses]);
+  if (projectId) query = query.neq("project_id", projectId);
+  const { data, error } = await query;
+  if (error) throw new Error(`Could not load the items' other projects: ${error.message}`);
+  for (const row of (data ?? []) as unknown as { item_id: string; projects: { name: string } }[]) {
+    found.set(row.item_id, [...(found.get(row.item_id) ?? []), row.projects.name]);
+  }
+  return found;
+}
+
+/** Items that are allocated go back to available, unless a project in progress or on hold has them. */
+export async function releaseItems(supabase: SupabaseClient, itemIds: string[]): Promise<void> {
+  if (itemIds.length === 0) return;
+  const { data, error } = await supabase.from("items").select("id").in("id", itemIds).eq("status", "allocated");
+  if (error) throw new Error(`Could not check the items' status: ${error.message}`);
+  const allocated = (data ?? []).map((r) => r.id as string);
+  const kept = await otherActiveProjects(supabase, null, allocated);
+  await setItemStatuses(
+    supabase,
+    allocated.filter((id) => !kept.has(id)).map((itemId) => ({ itemId, status: "available" })),
+  );
+}
+
+/** Saves new statuses, and amounts left, to stash items (INV-6, PROJ-6 to PROJ-8). */
+export async function setItemStatuses(supabase: SupabaseClient, updates: ItemStatusUpdate[]): Promise<void> {
+  for (const u of updates) {
+    const { error } = await supabase
+      .from("items")
+      .update({
+        status: u.status,
+        ...(u.remaining ? { remaining_amount: u.remaining.amount, remaining_unit: u.remaining.unit, remaining_text: u.remaining.text } : {}),
+      })
+      .eq("id", u.itemId);
+    if (error) throw new Error(`The items weren't updated: ${error.message}`);
+  }
+}
+
+/** Stash items' saved status and amount left, by id. */
+export async function itemStock(
+  supabase: SupabaseClient,
+  itemIds: string[],
+): Promise<Map<string, { status: string; remainingText: string | null; itemTypeId: string }>> {
+  const found = new Map<string, { status: string; remainingText: string | null; itemTypeId: string }>();
+  if (itemIds.length === 0) return found;
+  const { data, error } = await supabase.from("items").select("id, status, remaining_text, item_type_id").in("id", itemIds);
+  if (error) throw new Error(`Could not load the items: ${error.message}`);
+  for (const r of data ?? []) found.set(r.id, { status: r.status, remainingText: r.remaining_text, itemTypeId: r.item_type_id });
+  return found;
 }

@@ -74,6 +74,12 @@ describe("app shell", () => {
     expect(buildRegistry(new Set(), prepared).navEntries()).toEqual([]);
   });
 
+  it("adds the allocated status only when the add-on is on (INV-6, MOD-5)", () => {
+    expect(on().statuses().map((s) => s.value)).toContain("allocated");
+    expect(on().displayStatus("allocated").label).toBe("Allocated");
+    expect(buildRegistry(new Set(), prepared).displayStatus("allocated").value).toBe("available");
+  });
+
   it("shows the projects an item is in on its page only when the add-on is on (PROJ-4, MOD-2)", () => {
     expect(on().itemDetailPanels().map((p) => p.key)).toEqual(["projects"]);
     expect(buildRegistry(new Set(), prepared).itemDetailPanels()).toEqual([]);
@@ -123,6 +129,7 @@ describe("add-on screens can't be reached with the add-on off (MOD-2)", () => {
     "src/app/projects/[id]/page.tsx",
     "src/app/projects/[id]/edit/page.tsx",
     "src/app/projects/[id]/add/page.tsx",
+    "src/app/projects/[id]/status/page.tsx",
   ];
 
   it("lists every add-on screen", () => {
