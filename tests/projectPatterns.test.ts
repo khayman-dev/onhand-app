@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { choicesText } from "@/modules/projects/projects/load";
-import { readSavedSizes, sameGroup, snapshotForSizes } from "@/modules/projects/projects/patterns";
+import { readSavedSizes, sameGroup, snapshotChanges, snapshotForSizes } from "@/modules/projects/projects/patterns";
 
 // A pattern in a project: person, measurement snapshot, sizes, and views (PROJ-12 to PROJ-15). Sample data only (OSS-3).
 
@@ -74,5 +74,47 @@ describe("choicesText", () => {
 
   it("shows sizes alone when the person was deleted", () => {
     expect(choicesText({ personId: null, sizes: [{ garments: null, range: null, sizes: ["14"] }] }, people)).toBe("Size 14");
+  });
+});
+
+describe("snapshotChanges", () => {
+  const copy = (measurementType: string, originalText: string, measuredOn: string | null, editedAt: string | null = null) => ({
+    measurementType,
+    amount: 1,
+    amountMin: null,
+    unit: "in",
+    originalText,
+    measuredOn,
+    editedAt,
+  });
+
+  it("finds nothing when the copy matches the person's latest", () => {
+    expect(snapshotChanges([copy("bust", "36", "2026-12-01")], [{ measurementType: "bust", originalText: "36", measuredOn: "2026-12-01" }])).toEqual([]);
+  });
+
+  it("lists new values, new measurements, and ones no longer recorded (PROJ-15)", () => {
+    expect(
+      snapshotChanges(
+        [copy("bust", "36", "2026-12-01"), copy("waist", "30", "2026-12-01")],
+        [
+          { measurementType: "bust", originalText: "37", measuredOn: "2026-12-20" },
+          { measurementType: "full_hip", originalText: "40", measuredOn: "2026-12-20" },
+        ],
+      ),
+    ).toEqual([
+      { measurementType: "bust", copied: "36", latest: "37", latestOn: "2026-12-20", edited: false },
+      { measurementType: "waist", copied: "30", latest: null, latestOn: null, edited: false },
+      { measurementType: "full_hip", copied: null, latest: "40", latestOn: "2026-12-20", edited: false },
+    ]);
+  });
+
+  it("counts a change made for the project, since updating would replace it", () => {
+    expect(
+      snapshotChanges([copy("bust", "36 1/2", "2026-12-01", "2026-12-14T10:00:00Z")], [{ measurementType: "bust", originalText: "36", measuredOn: "2026-12-01" }]),
+    ).toEqual([{ measurementType: "bust", copied: "36 1/2", latest: "36", latestOn: "2026-12-01", edited: true }]);
+  });
+
+  it("notices a new date even when the value is the same", () => {
+    expect(snapshotChanges([copy("bust", "36", "2026-06-01")], [{ measurementType: "bust", originalText: "36", measuredOn: "2026-12-01" }])).toHaveLength(1);
   });
 });

@@ -32,6 +32,8 @@ type Props = {
   views: PatternView[];
   /** All the pattern's sizes in order, to read size groups such as "6-22" in the yardage chart. */
   sizeOrder: string[];
+  /** Shown under the person, such as a project's copy of their measurements. */
+  afterPerson?: ReactNode;
   /**
    * In a project, the screen above keeps the choices (PROJ-12, PROJ-13):
    * the person, and the sizes and views saved before. Without these, nothing
@@ -167,6 +169,8 @@ export function SizeSuggestions(props: Props) {
           </div>
         </section>
       )}
+
+      {props.afterPerson}
 
       {props.chartNotChecked && (
         <p className="rounded-xl border border-line bg-surface p-3 text-small">

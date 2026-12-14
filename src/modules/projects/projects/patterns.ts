@@ -188,3 +188,67 @@ export async function saveSizes(supabase: SupabaseClient, projectItemId: string,
 export async function saveViews(supabase: SupabaseClient, projectItemId: string, views: string[]): Promise<void> {
   await saveChoices(supabase, projectItemId, { views });
 }
+
+/** A measurement whose copy in the project differs from the person's latest (PROJ-15). */
+export type SnapshotChange = {
+  measurementType: string;
+  /** As copied, or null when it wasn't in the copy. */
+  copied: string | null;
+  /** The person's latest, or null when they no longer have one. */
+  latest: string | null;
+  latestOn: string | null;
+  /** Whether the copy was changed for this project alone, so updating would replace that change. */
+  edited: boolean;
+};
+
+/**
+ * What would change if the copy were updated from the person's latest
+ * measurements: values or dates that differ, new measurements, and ones
+ * the person no longer has.
+ */
+export function snapshotChanges(
+  snapshot: SnapshotMeasurement[],
+  latest: { measurementType: string; originalText: string; measuredOn: string | null }[],
+): SnapshotChange[] {
+  const types = [...new Set([...snapshot.map((m) => m.measurementType), ...latest.map((m) => m.measurementType)])];
+  return types.flatMap((type): SnapshotChange[] => {
+    const copy = snapshot.find((m) => m.measurementType === type);
+    const now = latest.find((m) => m.measurementType === type);
+    const same = copy && now && !copy.editedAt && copy.originalText === now.originalText && copy.measuredOn === now.measuredOn;
+    if (same) return [];
+    return [
+      {
+        measurementType: type,
+        copied: copy?.originalText ?? null,
+        latest: now?.originalText ?? null,
+        latestOn: now?.measuredOn ?? null,
+        edited: Boolean(copy?.editedAt),
+      },
+    ];
+  });
+}
+
+/** Replaces the project's copy with the person's latest measurements (PROJ-15). Changes made for the project are replaced too. */
+export async function updateSnapshot(supabase: SupabaseClient, projectItemId: string, personId: string): Promise<void> {
+  const id = await saveChoices(supabase, projectItemId, { snapshot_taken_at: new Date().toISOString() });
+  await copySnapshot(supabase, id, personId);
+}
+
+/**
+ * Changes one measurement in the project's copy, for this project alone
+ * (PROJ-15). The person's own records stay as they are. The text is kept
+ * as typed (UNIT-1).
+ */
+export async function editSnapshotMeasurement(
+  supabase: SupabaseClient,
+  projectPatternId: string,
+  measurementType: string,
+  value: { amount: number; unit: string; original_text: string },
+): Promise<void> {
+  const { error } = await supabase
+    .from("project_measurements")
+    .update({ ...value, amount_min: null, edited_at: new Date().toISOString() })
+    .eq("project_pattern_id", projectPatternId)
+    .eq("measurement_type", measurementType);
+  if (error) throw new Error(`The measurement wasn't saved: ${error.message}`);
+}
