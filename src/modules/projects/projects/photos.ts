@@ -20,19 +20,21 @@ export type ProjectPhoto = {
   position: number;
   storagePath: string;
   thumbnailPath: string;
+  /** Optional words for the photo, such as Inspiration or Finished garment. */
+  description: string | null;
   /** A signed link to the full photo. */
   url: string | null;
   /** A signed link to the thumbnail, or a preview made on the phone for a photo just added. */
   thumbnailUrl: string | null;
 };
 
-type PhotoRow = { id: string; position: number; storage_path: string; thumbnail_path: string };
+type PhotoRow = { id: string; position: number; storage_path: string; thumbnail_path: string; description: string | null };
 
 /** A project's photos in order, with links. */
 export async function listProjectPhotos(supabase: SupabaseClient, projectId: string): Promise<ProjectPhoto[]> {
   const { data, error } = await supabase
     .from("project_photos")
-    .select("id, position, storage_path, thumbnail_path")
+    .select("id, position, storage_path, thumbnail_path, description")
     .eq("project_id", projectId)
     .order("position")
     .order("created_at");
@@ -44,6 +46,7 @@ export async function listProjectPhotos(supabase: SupabaseClient, projectId: str
     position: r.position,
     storagePath: r.storage_path,
     thumbnailPath: r.thumbnail_path,
+    description: r.description,
     url: urls.get(r.storage_path) ?? null,
     thumbnailUrl: urls.get(r.thumbnail_path) ?? null,
   }));
@@ -91,11 +94,26 @@ export async function addProjectPhotos(
     }
     const { error } = await supabase.from("project_photos").insert(rows);
     if (error) throw new Error(`The photos weren't saved: ${error.message}`);
-    return rows.map((r) => ({ id: r.id, position: r.position, storagePath: r.storage_path, thumbnailPath: r.thumbnail_path }));
+    return rows.map((r) => ({ id: r.id, position: r.position, storagePath: r.storage_path, thumbnailPath: r.thumbnail_path, description: null }));
   } catch (error) {
     if (uploaded.length > 0) await storage.remove(uploaded);
     throw error;
   }
+}
+
+/** Suggestions for a photo's description, shown as chips. Any words can be typed instead. */
+export const photoDescriptions = ["Inspiration", "In progress", "Finished garment"] as const;
+
+/** Tidies a typed description: spaces trimmed, blank is none, at most 200 characters. */
+export function photoDescription(typed: string): string | null {
+  const text = typed.trim().replace(/\s+/g, " ").slice(0, 200).trim();
+  return text === "" ? null : text;
+}
+
+/** Saves a photo's description, or clears it. */
+export async function describeProjectPhoto(supabase: SupabaseClient, photoId: string, description: string | null): Promise<void> {
+  const { error } = await supabase.from("project_photos").update({ description }).eq("id", photoId);
+  if (error) throw new Error(`The description wasn't saved: ${error.message}`);
 }
 
 /** Removes one photo: the row first, then its files. */

@@ -1,17 +1,19 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Button } from "@/components/Button";
-import { ErrorText } from "@/components/Field";
+import { Chip } from "@/components/Chip";
+import { ErrorText, TextInput } from "@/components/Field";
 import { AddPhotoTile, PhotoTile, RemovePhotoButton } from "@/components/PhotoTile";
 import { preparePhoto, type PreparedPhoto } from "@/core/capture/preparePhoto";
 import { createClient } from "@/lib/supabase/client";
-import { addProjectPhotos, removeProjectPhoto, type ProjectPhoto } from "./photos";
+import { addProjectPhotos, describeProjectPhoto, photoDescription, photoDescriptions, removeProjectPhoto, type ProjectPhoto } from "./photos";
 
 /**
  * A project's photos on its page, such as the inspiration, the fabric laid
- * out, or the finished piece (PROJ-1). Adding or removing one saves straight
- * away. Tapping a photo opens it full size.
+ * out, or the finished piece (PROJ-1). Each can have a description, such as
+ * Inspiration or Finished garment. Every change saves straight away. Tapping
+ * a photo opens it full size.
  */
 export function ProjectPhotos({ projectId, initial }: { projectId: string; initial: ProjectPhoto[] }) {
   const input = useRef<HTMLInputElement>(null);
@@ -19,6 +21,8 @@ export function ProjectPhotos({ projectId, initial }: { projectId: string; initi
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  // The photo whose description is being changed, and the words so far.
+  const [describing, setDescribing] = useState<{ id: string; text: string } | null>(null);
 
   async function onPhotosChosen(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
@@ -65,12 +69,31 @@ export function ProjectPhotos({ projectId, initial }: { projectId: string; initi
     setBusy(null);
   }
 
+  async function onDescribe(event: FormEvent) {
+    event.preventDefault();
+    if (!describing) return;
+    const description = photoDescription(describing.text);
+    setMessage(null);
+    setBusy("Saving…");
+    try {
+      await describeProjectPhoto(createClient(), describing.id, description);
+      setPhotos(photos.map((p) => (p.id === describing.id ? { ...p, description } : p)));
+      setDescribing(null);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The description wasn't saved.");
+    }
+    setBusy(null);
+  }
+
+  const describingIndex = describing ? photos.findIndex((p) => p.id === describing.id) : -1;
+
   return (
     <section aria-label="Photos" className="flex flex-col gap-2">
       <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={onPhotosChosen} />
       <div className="grid grid-cols-3 gap-2">
         {photos.map((photo, index) => (
-          <PhotoTile key={photo.id} src={photo.thumbnailUrl} alt={`Photo ${index + 1}`}>
+          <figure key={photo.id} className="flex min-w-0 flex-col">
+          <PhotoTile src={photo.thumbnailUrl} alt={photo.description ?? `Photo ${index + 1}`}>
             {photo.url && confirming !== photo.id && (
               <a href={photo.url} target="_blank" rel="noopener noreferrer" className="absolute inset-0" aria-label={`Open photo ${index + 1}`} />
             )}
@@ -92,9 +115,51 @@ export function ProjectPhotos({ projectId, initial }: { projectId: string; initi
               <RemovePhotoButton onClick={() => setConfirming(photo.id)} disabled={busy !== null} aria-label={`Remove photo ${index + 1}`} />
             )}
           </PhotoTile>
+          <figcaption>
+            <button
+              type="button"
+              onClick={() => setDescribing({ id: photo.id, text: photo.description ?? "" })}
+              disabled={busy !== null}
+              aria-label={photo.description ? `Change the description of photo ${index + 1}: ${photo.description}` : `Describe photo ${index + 1}`}
+              className={`min-h-tap w-full truncate text-left text-caption ${photo.description ? "" : "text-subtle underline"}`}
+            >
+              {photo.description ?? "Describe"}
+            </button>
+          </figcaption>
+          </figure>
         ))}
         <AddPhotoTile onClick={() => input.current?.click()} disabled={busy !== null} label={busy ?? "Add photo"} />
       </div>
+      {describing && describingIndex >= 0 && (
+        <form onSubmit={onDescribe} className="flex flex-col gap-3 rounded-xl border border-line p-3" noValidate>
+          <label htmlFor="photo-description" className="text-label text-muted">
+            Describe photo {describingIndex + 1} <span className="font-normal text-subtle">· optional</span>
+          </label>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Suggestions">
+            {photoDescriptions.map((d) => (
+              <Chip key={d} kind="radio" selected={describing.text.trim() === d} onClick={() => setDescribing({ ...describing, text: d })}>
+                {d}
+              </Chip>
+            ))}
+          </div>
+          <TextInput
+            id="photo-description"
+            value={describing.text}
+            onChange={(e) => setDescribing({ ...describing, text: e.target.value })}
+            placeholder="Or type your own, such as Fabric laid out"
+            maxLength={200}
+            autoComplete="off"
+          />
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" onClick={() => setDescribing(null)} disabled={busy !== null}>
+              Cancel
+            </Button>
+            <Button type="submit" className="flex-1" disabled={busy !== null}>
+              {describing.text.trim() === "" ? "Save with no description" : "Save"}
+            </Button>
+          </div>
+        </form>
+      )}
       <ErrorText>{message}</ErrorText>
     </section>
   );

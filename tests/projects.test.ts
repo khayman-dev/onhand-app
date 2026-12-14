@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyProjectForm, plannedName, projectStatuses, statusLabel, validateProjectForm } from "@/modules/projects/projects/projects";
-import { projectPhotoPaths } from "@/modules/projects/projects/photos";
+import { photoDescription, projectPhotoPaths } from "@/modules/projects/projects/photos";
 
 // Projects and what's in them (PROJ-1 to PROJ-4). Sample data only (OSS-3).
 
@@ -47,5 +47,13 @@ describe("projectPhotoPaths", () => {
       photo: "user-1/projects/project-1/photo-1.jpg",
       thumbnail: "user-1/projects/project-1/photo-1-thumb.jpg",
     });
+  });
+});
+
+describe("photoDescription", () => {
+  it("tidies the words, and blank is no description", () => {
+    expect(photoDescription("  Finished   garment ")).toBe("Finished garment");
+    expect(photoDescription("   ")).toBeNull();
+    expect(photoDescription("x".repeat(250))).toHaveLength(200);
   });
 });
