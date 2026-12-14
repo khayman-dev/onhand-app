@@ -10,13 +10,14 @@ import { PhotoTile } from "@/components/PhotoTile";
 import { itemTitle } from "@/core/items/title";
 import { emptyFilters, searchItems, type SearchContext, type SearchItem } from "@/core/search/search";
 import { createClient } from "@/lib/supabase/client";
-import { addPlannedItem, addStashItems, plannedName } from "./projects";
+import { addPlannedItems, addStashItems, plannedName } from "./projects";
 
 type ItemTypeOption = { id: string; label: string };
 
 /**
  * Adding to a project: stash items, found by search and type, any number at
- * once (PROJ-3), or a planned item not in the stash yet (PROJ-4).
+ * once (PROJ-3), and things to buy that aren't in the stash yet (PROJ-4).
+ * One button at the bottom saves them all.
  */
 export function AddToProject({
   projectId,
@@ -44,6 +45,7 @@ export function AddToProject({
   const [picked, setPicked] = useState<string[]>([]);
   const [planned, setPlanned] = useState("");
   const [plannedType, setPlannedType] = useState<string | null>(null);
+  const [toBuy, setToBuy] = useState<{ name: string; itemTypeId: string | null }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -55,27 +57,36 @@ export function AddToProject({
   );
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
-  async function done(work: () => Promise<void>) {
+  // What's typed but not put on the list yet is saved too, so it isn't lost.
+  const typed = plannedName(planned);
+  const allToBuy = typed ? [...toBuy, { name: typed, itemTypeId: plannedType }] : toBuy;
+  const total = picked.length + allToBuy.length;
+
+  function onAddToList(event: FormEvent) {
+    event.preventDefault();
+    if (!typed) {
+      setError("Type what you'll need, such as Lining, 1 yd.");
+      return;
+    }
+    setError(null);
+    setToBuy(allToBuy);
+    setPlanned("");
+    setPlannedType(null);
+  }
+
+  async function save() {
     setError(null);
     setBusy(true);
     try {
-      await work();
+      const supabase = createClient();
+      await addStashItems(supabase, projectId, picked, count);
+      await addPlannedItems(supabase, projectId, allToBuy, count + picked.length);
       router.replace(`/projects/${projectId}`);
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "That wasn't added.");
       setBusy(false);
     }
-  }
-
-  function onAddPlanned(event: FormEvent) {
-    event.preventDefault();
-    const name = plannedName(planned);
-    if (!name) {
-      setError("Type what you'll need, such as Lining, 1 yd.");
-      return;
-    }
-    void done(() => addPlannedItem(createClient(), projectId, { name, itemTypeId: plannedType }, count));
   }
 
   return (
@@ -136,9 +147,9 @@ export function AddToProject({
         </ul>
       )}
 
-      <form onSubmit={onAddPlanned} className="flex flex-col gap-3 border-t border-line-soft pt-4" noValidate>
-        <Field label="Or add something you'll need to buy" htmlFor="planned" hint="It's listed in the project until you have it.">
-          <TextInput id="planned" value={planned} onChange={(e) => setPlanned(e.target.value)} placeholder="Such as Lining, 1 yd" autoComplete="off" />
+      <form onSubmit={onAddToList} className="flex flex-col gap-3 border-t border-line-soft pt-4" noValidate>
+        <Field label="Things you'll need to buy" htmlFor="planned" hint="They're listed in the project until you have them.">
+          <TextInput id="planned" value={planned} onChange={(e) => setPlanned(e.target.value)} placeholder="Such as Lining, 1 yd" autoComplete="off" enterKeyHint="done" />
         </Field>
         <FieldGroup label="What kind" labelNote="· optional">
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What kind">
@@ -149,9 +160,26 @@ export function AddToProject({
             ))}
           </div>
         </FieldGroup>
-        <Button type="submit" variant="secondary" fullWidth disabled={busy}>
-          Add to the project
+        <Button type="submit" variant="quiet" disabled={busy || !typed} className="self-start">
+          + Another thing to buy
         </Button>
+        {toBuy.length > 0 && (
+          <ul className="flex flex-col divide-y divide-line-soft rounded-xl border border-line" aria-label="To buy">
+            {toBuy.map((t, i) => (
+              <li key={`${t.name}-${i}`} className="flex min-h-tap items-center gap-3 px-3 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-body">{t.name}</span>
+                  <span className="block text-small text-muted">
+                    {[itemTypes.find((x) => x.id === t.itemTypeId)?.label, "To buy"].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <Button variant="quiet" size="small" onClick={() => setToBuy(toBuy.filter((_, j) => j !== i))} aria-label={`Leave out ${t.name}`}>
+                  Leave out
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
       </form>
 
       <ErrorText>{error}</ErrorText>
@@ -160,13 +188,8 @@ export function AddToProject({
         <ButtonLink href={`/projects/${projectId}`} variant="secondary" size="large">
           Cancel
         </ButtonLink>
-        <Button
-          size="large"
-          className="flex-1"
-          disabled={busy || picked.length === 0}
-          onClick={() => void done(() => addStashItems(createClient(), projectId, picked, count))}
-        >
-          {picked.length === 0 ? "Choose items" : `Add ${picked.length} ${picked.length === 1 ? "item" : "items"}`}
+        <Button size="large" className="flex-1" disabled={busy || total === 0} onClick={() => void save()}>
+          {total === 0 ? "Choose or type items" : `Add ${total} ${total === 1 ? "item" : "items"}`}
         </Button>
       </ActionBar>
     </div>

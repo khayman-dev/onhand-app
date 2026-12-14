@@ -74,6 +74,11 @@ describe("app shell", () => {
     expect(buildRegistry(new Set(), prepared).navEntries()).toEqual([]);
   });
 
+  it("shows the projects an item is in on its page only when the add-on is on (PROJ-4, MOD-2)", () => {
+    expect(on().itemDetailPanels().map((p) => p.key)).toEqual(["projects"]);
+    expect(buildRegistry(new Set(), prepared).itemDetailPanels()).toEqual([]);
+  });
+
   it("offers sizes for a person on sewing patterns only when the add-on is on (SIZE-1, MOD-2)", () => {
     expect(on().itemActions("pattern", sewing).map((a) => [a.label, a.href("p1")])).toEqual([["Sizes for a person", "/items/p1/sizes"]]);
     expect(on().itemActions("fabric", sewing)).toEqual([]);

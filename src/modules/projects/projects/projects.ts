@@ -72,6 +72,18 @@ export async function listProjects(supabase: SupabaseClient): Promise<ProjectSum
 
 const isId = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
 
+/** The projects a stash item is in, most recently changed first. */
+export async function listProjectsForItem(supabase: SupabaseClient, itemId: string): Promise<Project[]> {
+  if (!isId(itemId)) return [];
+  const { data, error } = await supabase
+    .from("projects")
+    .select(`${projectColumns}, project_items!inner(item_id)`)
+    .eq("project_items.item_id", itemId)
+    .order("updated_at", { ascending: false });
+  if (error) throw new Error(`Could not load the item's projects: ${error.message}`);
+  return ((data ?? []) as ProjectRow[]).map(toProject);
+}
+
 /** One project, or null if there's none with that id in the account. */
 export async function getProject(supabase: SupabaseClient, id: string): Promise<Project | null> {
   if (!isId(id)) return null;
@@ -140,21 +152,22 @@ export function plannedName(typed: string): string | null {
   return name === "" ? null : name;
 }
 
-/** Adds a planned item, not in the stash yet, such as "Lining, 1 yd" (PROJ-4). */
-export async function addPlannedItem(
+/** Adds planned items, not in the stash yet, such as "Lining, 1 yd" (PROJ-4). */
+export async function addPlannedItems(
   supabase: SupabaseClient,
   projectId: string,
-  item: { name: string; itemTypeId: string | null },
-  position: number,
+  items: { name: string; itemTypeId: string | null }[],
+  after: number,
 ): Promise<void> {
-  const { error } = await supabase
-    .from("project_items")
-    .insert({ project_id: projectId, planned_name: item.name, planned_item_type_id: item.itemTypeId, position });
-  if (error) throw new Error(`The planned item wasn't added: ${error.message}`);
+  if (items.length === 0) return;
+  const { error } = await supabase.from("project_items").insert(
+    items.map((item, i) => ({ project_id: projectId, planned_name: item.name, planned_item_type_id: item.itemTypeId, position: after + i })),
+  );
+  if (error) throw new Error(`The things to buy weren't added: ${error.message}`);
 }
 
 /** Takes an item out of a project. A stash item stays in the stash. */
 export async function removeProjectItem(supabase: SupabaseClient, id: string): Promise<void> {
   const { error } = await supabase.from("project_items").delete().eq("id", id);
-  if (error) throw new Error(`The item wasn't taken out: ${error.message}`);
+  if (error) throw new Error(`The item wasn't removed from the project: ${error.message}`);
 }

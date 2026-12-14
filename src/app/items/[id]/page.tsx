@@ -11,6 +11,7 @@ import { itemTitle } from "@/core/items/title";
 import { getAttributeDefinitions, getLists } from "@/core/attributes/load";
 import { formatAttribute } from "@/core/attributes/values";
 import { getItemTypes } from "@/core/capture/itemTypes";
+import { backAddress } from "@/core/items/backAddress";
 import { getItem } from "@/core/items/browse";
 import { formatDateAcquired } from "@/core/items/dates";
 import { createClient } from "@/lib/supabase/server";
@@ -29,25 +30,44 @@ export const metadata: Metadata = {
 };
 
 /** One item and all its photos. Read-only until item edit arrives. */
-export default function ItemPage({ params }: PageProps<"/items/[id]">) {
+export default function ItemPage({ params, searchParams }: PageProps<"/items/[id]">) {
   return (
     <Screen>
-      <ScreenHeader
-        leading={
-          <ButtonLink href="/items" variant="quiet" className="-ml-2">
-            ‹ Stash
-          </ButtonLink>
+      <Suspense
+        fallback={
+          <>
+            <ScreenHeader leading={<BackLink from={null} />} />
+            <p className="text-subtle">Loading…</p>
+          </>
         }
-      />
-      <Suspense fallback={<p className="text-subtle">Loading…</p>}>
-        <ItemDetailView params={params} />
+      >
+        <ItemDetailView params={params} searchParams={searchParams} />
       </Suspense>
     </Screen>
   );
 }
 
-async function ItemDetailView({ params }: { params: PageProps<"/items/[id]">["params"] }) {
+/**
+ * Back to the stash, or to the screen the item was opened from, such as a
+ * project, when it passes its own address in `from`.
+ */
+function BackLink({ from }: { from: string | null }) {
+  return (
+    <ButtonLink href={from ?? "/items"} variant="quiet" className="-ml-2">
+      {from ? "‹ Back" : "‹ Stash"}
+    </ButtonLink>
+  );
+}
+
+async function ItemDetailView({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/items/[id]">["params"];
+  searchParams: PageProps<"/items/[id]">["searchParams"];
+}) {
   const { id } = await params;
+  const from = backAddress((await searchParams).from);
   const supabase = await createClient();
   const [item, itemTypes, registry] = await Promise.all([
     getItem(supabase, id),
@@ -97,7 +117,11 @@ async function ItemDetailView({ params }: { params: PageProps<"/items/[id]">["pa
     ["Remaining", item.remainingText, null],
   ];
 
+  const panels = registry.itemDetailPanels();
+
   return (
+    <>
+    <ScreenHeader leading={<BackLink from={from} />} />
     <article className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-4">
         <div>
@@ -166,6 +190,11 @@ async function ItemDetailView({ params }: { params: PageProps<"/items/[id]">["pa
         </div>
       )}
 
+      {/* What add-ons show about this item, such as the projects it's in. None in the core. */}
+      {panels.map((panel) => (
+        <panel.component key={panel.key} itemId={item.id} />
+      ))}
+
       {patternCharts && (
         <>
           {/* Charts saved as read can be spot-checked here (decision 0014). */}
@@ -223,5 +252,6 @@ async function ItemDetailView({ params }: { params: PageProps<"/items/[id]">["pa
       )}
 
     </article>
+    </>
   );
 }
