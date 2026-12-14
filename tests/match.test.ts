@@ -21,6 +21,10 @@ const rules = readMatchRules({
     fabric_amount: { rule: "at_least_required" },
     fabric_width: { rule: "within", amount: 2, unit: "in" },
     fabric_weight: { rule: "within_percent", percent: 10 },
+    interfacing_amount: { rule: "at_least_required" },
+    interfacing_width: { rule: "within", amount: 2, unit: "in" },
+    button_diameter: { rule: "within", amount: 1, unit: "mm" },
+    zipper_length: { rule: "at_least_required" },
   },
 })!;
 
