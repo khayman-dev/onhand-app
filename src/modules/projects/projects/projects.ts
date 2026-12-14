@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { signedUrls } from "@/core/items/browse";
+import { projectPhotoFiles, removePhotoFiles } from "./photos";
 import { activeStatuses, type ItemStatusUpdate } from "./statusChange";
 
 /**
@@ -29,8 +31,8 @@ export type Project = {
   updatedAt: string;
 };
 
-/** A project in the list, with how many items it has. */
-export type ProjectSummary = Project & { itemCount: number };
+/** A project in the list, with how many items it has and its first photo. */
+export type ProjectSummary = Project & { itemCount: number; thumbnailUrl: string | null };
 
 /** The project form, as typed. */
 export type ProjectForm = { name: string; status: ProjectStatus; notes: string };
@@ -62,12 +64,17 @@ const toProject = (r: ProjectRow): Project => ({ id: r.id, name: r.name, status:
 export async function listProjects(supabase: SupabaseClient): Promise<ProjectSummary[]> {
   const { data, error } = await supabase
     .from("projects")
-    .select(`${projectColumns}, project_items(count)`)
+    .select(`${projectColumns}, project_items(count), project_photos(thumbnail_path, position)`)
     .order("updated_at", { ascending: false });
   if (error) throw new Error(`Could not load projects: ${error.message}`);
-  return ((data ?? []) as (ProjectRow & { project_items: { count: number }[] })[]).map((r) => ({
+  const rows = (data ?? []) as (ProjectRow & { project_items: { count: number }[]; project_photos: { thumbnail_path: string; position: number }[] })[];
+  // The first photo of each, as its picture in the list.
+  const first = (r: (typeof rows)[number]) => [...(r.project_photos ?? [])].sort((a, b) => a.position - b.position)[0]?.thumbnail_path ?? null;
+  const urls = await signedUrls(supabase, rows.flatMap((r) => first(r) ?? []));
+  return rows.map((r) => ({
     ...toProject(r),
     itemCount: r.project_items?.[0]?.count ?? 0,
+    thumbnailUrl: urls.get(first(r) ?? "") ?? null,
   }));
 }
 
@@ -112,8 +119,11 @@ export async function updateProject(
 export async function deleteProject(supabase: SupabaseClient, id: string): Promise<void> {
   const { data, error: readError } = await supabase.from("project_items").select("item_id").eq("project_id", id).not("item_id", "is", null);
   if (readError) throw new Error(`The project wasn't deleted: ${readError.message}`);
+  const files = await projectPhotoFiles(supabase, id);
   const { error } = await supabase.from("projects").delete().eq("id", id);
   if (error) throw new Error(`The project wasn't deleted: ${error.message}`);
+  // Its photo rows went with it; now their files.
+  await removePhotoFiles(supabase, files);
   // Items set aside for it go back to available, unless another project has them.
   await releaseItems(supabase, (data ?? []).map((r) => r.item_id as string));
 }
