@@ -152,17 +152,18 @@ export function plannedName(typed: string): string | null {
   return name === "" ? null : name;
 }
 
-/** Adds a planned item, not in the stash yet, such as "Lining, 1 yd" (PROJ-4). */
-export async function addPlannedItem(
+/** Adds planned items, not in the stash yet, such as "Lining, 1 yd" (PROJ-4). */
+export async function addPlannedItems(
   supabase: SupabaseClient,
   projectId: string,
-  item: { name: string; itemTypeId: string | null },
-  position: number,
+  items: { name: string; itemTypeId: string | null }[],
+  after: number,
 ): Promise<void> {
-  const { error } = await supabase
-    .from("project_items")
-    .insert({ project_id: projectId, planned_name: item.name, planned_item_type_id: item.itemTypeId, position });
-  if (error) throw new Error(`The planned item wasn't added: ${error.message}`);
+  if (items.length === 0) return;
+  const { error } = await supabase.from("project_items").insert(
+    items.map((item, i) => ({ project_id: projectId, planned_name: item.name, planned_item_type_id: item.itemTypeId, position: after + i })),
+  );
+  if (error) throw new Error(`The things to buy weren't added: ${error.message}`);
 }
 
 /** Takes an item out of a project. A stash item stays in the stash. */
