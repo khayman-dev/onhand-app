@@ -130,6 +130,7 @@ describe("add-on screens can't be reached with the add-on off (MOD-2)", () => {
     "src/app/projects/[id]/edit/page.tsx",
     "src/app/projects/[id]/add/page.tsx",
     "src/app/projects/[id]/status/page.tsx",
+    "src/app/projects/[id]/patterns/[rowId]/page.tsx",
   ];
 
   it("lists every add-on screen", () => {

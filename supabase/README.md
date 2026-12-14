@@ -44,6 +44,7 @@ Always run on `stash-dev` first. Run on `stash-live` only after the change is me
 | `migrations-projects/20261214020000_people_unique_names.sql` | 2026-12-13 | 2026-12-13 |
 | `migrations-projects/20261214030000_projects.sql` | 2026-12-13 | 2026-12-13 |
 | `migrations-projects/20261214040000_project_photo_descriptions.sql` | 2026-12-14 | 2026-12-14 |
+| `migrations-projects/20261214050000_project_patterns.sql` | 2026-12-14 | 2026-12-14 |
 
 ## Accounts
 

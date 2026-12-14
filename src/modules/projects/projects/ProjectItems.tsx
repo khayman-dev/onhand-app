@@ -11,7 +11,7 @@ import { removeProjectItem } from "./projects";
 
 /** A row in a project: a stash item with its photo and link, or a planned one. */
 export type ProjectItemRow =
-  | { id: string; kind: "stash"; itemId: string; href: string; title: string; typeLabel: string; status: string | null; thumbnailUrl: string | null }
+  | { id: string; kind: "stash"; itemId: string; href: string; patternChoices?: { href: string; text: string } | null; title: string; typeLabel: string; status: string | null; thumbnailUrl: string | null }
   | { id: string; kind: "planned"; title: string; typeLabel: string | null };
 
 /** What's in a project. Each can be removed from the project; a stash item stays in the stash. */
@@ -37,7 +37,8 @@ export function ProjectItems({ rows }: { rows: ProjectItemRow[] }) {
     <>
       <ul className="flex flex-col divide-y divide-line-soft rounded-xl border border-line">
         {rows.map((row) => (
-          <li key={row.id} className="flex items-center gap-3 px-3 py-2">
+          <li key={row.id} className="flex flex-col px-3 py-2">
+            <div className="flex items-center gap-3">
             {row.kind === "stash" ? (
               <Link href={row.href} className="flex min-h-tap min-w-0 flex-1 items-center gap-3">
                 <span className="w-12 shrink-0">
@@ -64,6 +65,19 @@ export function ProjectItems({ rows }: { rows: ProjectItemRow[] }) {
             <Button variant="quiet" size="small" onClick={() => void remove(row.id)} disabled={busy !== null} aria-label={`Remove ${row.title} from the project`}>
               {busy === row.id ? "…" : "Remove"}
             </Button>
+            </div>
+            {/* A pattern's person and sizes for this project (PROJ-12, PROJ-13). */}
+            {row.kind === "stash" && row.patternChoices && (
+              <Link href={row.patternChoices.href} className="ml-15 flex min-h-tap items-center justify-between gap-2 text-small">
+                <span className="min-w-0">
+                  <span className="block text-muted">Person and sizes</span>
+                  <span className="block truncate underline">{row.patternChoices.text}</span>
+                </span>
+                <span aria-hidden className="text-muted">
+                  ›
+                </span>
+              </Link>
+            )}
           </li>
         ))}
       </ul>

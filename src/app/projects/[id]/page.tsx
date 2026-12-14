@@ -36,9 +36,9 @@ async function ProjectView({ params }: { params: PageProps<"/projects/[id]">["pa
   const { id } = await params;
   await connection();
   const supabase = await createClient();
-  await requireProjectsAddon(supabase);
+  const offeredFor = await requireProjectsAddon(supabase);
   const [itemTypes, registry] = await Promise.all([getItemTypes(supabase), loadRegistry(supabase)]);
-  const loaded = await loadProject(supabase, id, itemTypes, registry);
+  const loaded = await loadProject(supabase, id, itemTypes, registry, offeredFor);
   if (!loaded) notFound();
   const photos = await listProjectPhotos(supabase, loaded.project.id);
   const { project, rows, stock } = loaded;
