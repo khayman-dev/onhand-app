@@ -144,14 +144,17 @@ export function PersonEditor({
       )}
 
       {/* Save stays in thumb reach while the form scrolls (MOB-3). */}
-      <ActionBar>
-        <ButtonLink href={personId ? `/people/${personId}` : "/people"} variant="secondary" size="large">
-          Cancel
-        </ButtonLink>
-        <Button type="submit" size="large" className="flex-1" disabled={busy !== null}>
-          {busy === "saving" ? "Saving…" : personId ? "Save" : "Add person"}
-        </Button>
-      </ActionBar>
+      {/* While the delete question is open, it's the only choice on screen. */}
+      {!confirmDelete && (
+        <ActionBar>
+          <ButtonLink href={personId ? `/people/${personId}` : "/people"} variant="secondary" size="large">
+            Cancel
+          </ButtonLink>
+          <Button type="submit" size="large" className="flex-1" disabled={busy !== null}>
+            {busy === "saving" ? "Saving…" : personId ? "Save" : "Add person"}
+          </Button>
+        </ActionBar>
+      )}
     </form>
   );
 }

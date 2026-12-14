@@ -268,14 +268,17 @@ export function EditItemForm({
         )}
       </div>
       {/* Save stays on screen while the form scrolls, in thumb reach (MOB-3). */}
-      <ActionBar>
-        <ButtonLink href={`/items/${itemId}`} variant="secondary" size="large">
-          Cancel
-        </ButtonLink>
-        <Button type="submit" size="large" className="flex-1" disabled={busy !== null}>
-          {busy === "saving" ? "Saving…" : "Save"}
-        </Button>
-      </ActionBar>
+      {/* While the delete question is open, it's the only choice on screen. */}
+      {!confirmDelete && (
+        <ActionBar>
+          <ButtonLink href={`/items/${itemId}`} variant="secondary" size="large">
+            Cancel
+          </ButtonLink>
+          <Button type="submit" size="large" className="flex-1" disabled={busy !== null}>
+            {busy === "saving" ? "Saving…" : "Save"}
+          </Button>
+        </ActionBar>
+      )}
     </form>
   );
 }

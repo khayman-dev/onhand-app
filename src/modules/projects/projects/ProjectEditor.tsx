@@ -131,14 +131,17 @@ export function ProjectEditor({ projectId, initial }: { projectId?: string; init
       )}
 
       {/* Save stays in thumb reach while the form scrolls (MOB-3). */}
-      <ActionBar>
-        <ButtonLink href={projectId ? `/projects/${projectId}` : "/projects"} variant="secondary" size="large">
-          Cancel
-        </ButtonLink>
-        <Button type="submit" size="large" className="flex-1" disabled={busy !== null}>
-          {busy === "saving" ? "Saving…" : projectId ? "Save" : "Add project"}
-        </Button>
-      </ActionBar>
+      {/* While the delete question is open, it's the only choice on screen. */}
+      {!confirmDelete && (
+        <ActionBar>
+          <ButtonLink href={projectId ? `/projects/${projectId}` : "/projects"} variant="secondary" size="large">
+            Cancel
+          </ButtonLink>
+          <Button type="submit" size="large" className="flex-1" disabled={busy !== null}>
+            {busy === "saving" ? "Saving…" : projectId ? "Save" : "Add project"}
+          </Button>
+        </ActionBar>
+      )}
     </form>
   );
 }

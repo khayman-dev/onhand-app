@@ -10,6 +10,8 @@ import { Screen, ScreenHeader } from "@/components/Screen";
 import { brand } from "@/config/brand";
 import { getItemTypes } from "@/core/capture/itemTypes";
 import { loadProject } from "@/modules/projects/projects/load";
+import { listProjectPhotos } from "@/modules/projects/projects/photos";
+import { ProjectPhotos } from "@/modules/projects/projects/ProjectPhotos";
 import { ProjectItems } from "@/modules/projects/projects/ProjectItems";
 import { statusLabel } from "@/modules/projects/projects/projects";
 import { offerReminder, statusOffer } from "@/modules/projects/projects/statusChange";
@@ -38,6 +40,7 @@ async function ProjectView({ params }: { params: PageProps<"/projects/[id]">["pa
   const [itemTypes, registry] = await Promise.all([getItemTypes(supabase), loadRegistry(supabase)]);
   const loaded = await loadProject(supabase, id, itemTypes, registry);
   if (!loaded) notFound();
+  const photos = await listProjectPhotos(supabase, loaded.project.id);
   const { project, rows, stock } = loaded;
   const offer = statusOffer(project.status, stock);
   const reminder = offer ? offerReminder(offer) : null;
@@ -71,6 +74,8 @@ async function ProjectView({ params }: { params: PageProps<"/projects/[id]">["pa
           </Link>
         </p>
       )}
+
+      <ProjectPhotos projectId={project.id} initial={photos} />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-label text-muted">In this project</h2>
