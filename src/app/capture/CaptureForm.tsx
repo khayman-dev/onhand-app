@@ -339,6 +339,25 @@ export function CaptureForm({ itemTypes, panels = [] }: { itemTypes: ItemTypeOpt
         </>
       ) : (
         <>
+          {/* First, since what's shown below depends on it: reading a pattern,
+              and add-on panels such as the stash check (product owner, 2026-12-15). */}
+          <section>
+            <h2 className="mb-3 text-label text-muted">Item type</h2>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Item type">
+              {itemTypes.map((t) => (
+                <Chip
+                  key={t.id}
+                  kind="radio"
+                  selected={typeId === t.id}
+                  size="large"
+                  onClick={() => setTypeId(t.id)}
+                >
+                  {t.label}
+                </Chip>
+              ))}
+            </div>
+          </section>
+
           <section>
             {photos.length === 0 ? (
               <Button size="large" fullWidth onClick={() => input.current?.click()} disabled={busy}>
@@ -451,23 +470,6 @@ export function CaptureForm({ itemTypes, panels = [] }: { itemTypes: ItemTypeOpt
               disabled={step === "saving"}
             />
           )}
-
-          <section>
-            <h2 className="mb-3 text-label text-muted">Item type</h2>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Item type">
-              {itemTypes.map((t) => (
-                <Chip
-                  key={t.id}
-                  kind="radio"
-                  selected={typeId === t.id}
-                  size="large"
-                  onClick={() => setTypeId(t.id)}
-                >
-                  {t.label}
-                </Chip>
-              ))}
-            </div>
-          </section>
 
           <ErrorText>{message}</ErrorText>
 
