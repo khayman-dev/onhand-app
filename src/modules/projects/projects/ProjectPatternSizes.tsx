@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ErrorText } from "@/components/Field";
 import { shownDate } from "@/modules/projects/people/measurements";
 import type { SizeRules } from "@/modules/projects/rules/size";
+import type { Selection } from "@/modules/projects/rules/yardage";
 import type { PatternSizeProps } from "@/modules/projects/sizes/patternProps";
 import { SizeSuggestions, type SizePerson } from "@/modules/projects/sizes/SizeSuggestions";
 import { createClient } from "@/lib/supabase/client";
@@ -24,6 +25,7 @@ export function ProjectPatternSizes({
   rules,
   pattern,
   latest,
+  after,
 }: {
   projectItemId: string;
   people: SizePerson[];
@@ -32,6 +34,8 @@ export function ProjectPatternSizes({
   pattern: PatternSizeProps;
   /** The chosen person's current measurements, to compare with the project's copy (PROJ-15). */
   latest: { measurementType: string; originalText: string; measuredOn: string | null }[];
+  /** Shown at the end, given the sizes and views chosen, such as the fabric in the stash for them (MATCH-8). */
+  after?: (selection: Selection | null, views: string[]) => ReactNode;
 }) {
   const router = useRouter();
   const [copying, setCopying] = useState<string | null>(null);
@@ -86,6 +90,7 @@ export function ProjectPatternSizes({
         {...pattern}
         rules={rules}
         people={people}
+        after={after}
         measurements={personId && saved ? { [personId]: snapshotForSizes(saved.snapshot) } : {}}
         afterPerson={
           person && saved && !copying ? (

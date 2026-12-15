@@ -78,6 +78,15 @@ export function ProjectItems({ rows }: { rows: ProjectItemRow[] }) {
                 </span>
               </Link>
             )}
+            {/* The fabric in the stash for it (MATCH-1, MATCH-8). */}
+            {row.kind === "stash" && row.patternChoices && (
+              <Link href={`${row.patternChoices.href}/match`} className="ml-15 flex min-h-tap items-center justify-between gap-2 text-small">
+                <span className="underline">Match with my stash</span>
+                <span aria-hidden className="text-muted">
+                  ›
+                </span>
+              </Link>
+            )}
           </li>
         ))}
       </ul>

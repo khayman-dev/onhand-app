@@ -55,3 +55,27 @@ export function viewGarments(viewName: string, garments: readonly { value: strin
 function singular(word: string): string {
   return word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word;
 }
+
+/**
+ * The garments being made, from the views chosen: only making the jacket
+ * view of a wardrobe pattern sizes only the jacket. With no view chosen, or
+ * a chosen view whose garment can't be told from its name, every garment
+ * counts, so nothing is left out by a guess.
+ */
+export function garmentsForViews(
+  garmentTypes: readonly string[],
+  views: readonly { label: string; name: string }[],
+  chosen: readonly string[],
+  garmentLabels: readonly { value: string; label: string }[],
+): string[] {
+  if (chosen.length === 0 || garmentTypes.length < 2) return [...garmentTypes];
+  const garments = garmentLabels.filter((g) => garmentTypes.includes(g.value));
+  const picked = new Set<string>();
+  for (const label of chosen) {
+    const view = views.find((v) => v.label === label);
+    const its = view ? viewGarments(view.name, garments) : [];
+    if (its.length === 0) return [...garmentTypes];
+    its.forEach((g) => picked.add(g));
+  }
+  return garmentTypes.filter((g) => picked.has(g));
+}
