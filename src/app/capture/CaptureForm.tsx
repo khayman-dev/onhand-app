@@ -410,6 +410,15 @@ export function CaptureForm({ itemTypes, panels = [] }: { itemTypes: ItemTypeOpt
             )}
           </section>
 
+          {/* Add-on panels, such as checking the item against the stash
+              (MATCH-4), right after the details, so they're in view. */}
+          {draft && hasContent && step !== "saving" && draftPanels.length > 0 && (
+            <DraftItemProvider item={draft}>
+              {draftPanels.map((p) => (
+                <section key={p.key}>{p.element}</section>
+              ))}
+            </DraftItemProvider>
+          )}
 
           {isPattern && websiteConflicts.length > 0 && (
             <ChooseValues
@@ -459,14 +468,6 @@ export function CaptureForm({ itemTypes, panels = [] }: { itemTypes: ItemTypeOpt
               ))}
             </div>
           </section>
-
-          {draft && hasContent && step !== "saving" && draftPanels.length > 0 && (
-            <DraftItemProvider item={draft}>
-              {draftPanels.map((p) => (
-                <section key={p.key}>{p.element}</section>
-              ))}
-            </DraftItemProvider>
-          )}
 
           <ErrorText>{message}</ErrorText>
 
