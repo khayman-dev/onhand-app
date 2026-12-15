@@ -269,6 +269,8 @@ VOICE-7 (show both values when a spoken description and a photo read disagree) m
 
 Adding a pattern from a pasted link moved out of M3b to Later on 2026-12-13, by the product owner (decision 0019). M3b still reads websites, reached from a photo (CAP-11). M3b was done on 2026-12-13.
 
+**Alpha 2 (added 2026-12-15 by the product owner):** after M5, the product owner uses every feature on the live app with her real stash before anyone else does, and what she finds is fixed. Then the next milestone is chosen (`docs/alpha2-checklist.md`).
+
 **Order (changed 2026-11-29 by the product owner, decision 0017):** M0 to M3 (the alpha), then M8a (the core goes public), then M4 and M5 (the add-on), then M7 (the beta), then M8b (the add-on goes public). M6 and the P2 requirements fit in where they're useful; offline search is wanted before the beta.
 
 ### M0 status and follow-up
