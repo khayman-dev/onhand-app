@@ -49,7 +49,7 @@ export function matchNotions(
     });
 }
 
-const rank: Record<MatchResult, number> = { match: 0, possible: 1, left_out: 2 };
+const rank: Record<MatchResult, number> = { match: 0, possible: 1, unclear: 2, left_out: 3 };
 
 /** The item types and, for other notions, the notion type, that each kind of need is met by. */
 const kindOf: Record<NotionKind, { type: string; notionType?: string; name: string }> = {

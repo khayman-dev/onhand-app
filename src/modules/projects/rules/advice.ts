@@ -165,7 +165,11 @@ function alternatives(note: string): string[] {
  * lawn, voile", applies to every fabric in the note.
  */
 export function readFabricAdvice(recommendation: { view: string | null; note: string }, lists: AdviceLists): FabricAdvice[] {
-  const note = recommendation.note.trim();
+  // Only the main fabric is matched for now: lining, underlining, and
+  // interlining suggestions are left out (product owner, 2026-12-15).
+  const full = recommendation.note.trim();
+  const lining = full.search(/\b(?:under|inter)?linings?\s*:/i);
+  const note = (lining >= 0 ? full.slice(0, lining) : full).replace(/[\s.;,]+$/, "");
   if (note === "") return [];
   const sharedStretch = findStretch(note);
   const sharedWeight = findWeight(note, lists.fabric_weight);

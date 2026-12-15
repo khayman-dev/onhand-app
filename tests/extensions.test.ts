@@ -4,6 +4,7 @@ import { collectionTypesWithRules } from "@/modules/projects/availability";
 import { buildRegistry } from "@/app/addons";
 import { createRegistry, type Addon } from "@/core/extensions/registry";
 import { coreStatuses } from "@/core/items/status";
+import { draftPanelsFor } from "@/core/extensions/draft";
 import { projectsAddon } from "@/modules/projects";
 
 // A stand-in add-on that uses every extension point, so the registry can be
@@ -22,6 +23,8 @@ const sampleAddon: Addon = {
       href: (id) => `/match/${id}`,
     });
     points.addExportSection({ key: "projects", label: "Projects" });
+    points.addDraftPanel({ key: "later", label: "Later", itemTypes: ["pattern"], component: () => null, order: 2 });
+    points.addDraftPanel({ key: "first", label: "First", component: () => null, order: 1 });
   },
 };
 
@@ -35,6 +38,7 @@ describe("core with every add-on off (ARCH-11, MOD-2)", () => {
     expect(registry.searchFilters()).toEqual([]);
     expect(registry.itemActions("fabric")).toEqual([]);
     expect(registry.exportSections()).toEqual([]);
+    expect(registry.draftPanels()).toEqual([]);
   });
 
   it("offers only the core statuses, with no allocated", () => {
@@ -96,6 +100,18 @@ describe("app shell", () => {
     expect(buildRegistry(new Set(), prepared).itemActions("fabric", sewing)).toEqual([]);
   });
 
+  it("checks a new fabric or pattern against the stash on Add an item only when the add-on is on (MATCH-4, MOD-2)", () => {
+    const panels = on().draftPanels();
+    expect(panels.map((p) => p.key)).toEqual(["match"]);
+    const slots = panels.map((p) => ({ ...p, element: null }));
+    expect(draftPanelsFor(slots, "fabric", sewing).map((p) => p.key)).toEqual(["match"]);
+    expect(draftPanelsFor(slots, "pattern", sewing).map((p) => p.key)).toEqual(["match"]);
+    expect(draftPanelsFor(slots, "zipper", sewing)).toEqual([]);
+    expect(draftPanelsFor(slots, "fabric", "knitting-id")).toEqual([]);
+    expect(buildRegistry(new Set(), prepared).draftPanels()).toEqual([]);
+    expect(buildRegistry(new Set(["projects"]), { projects: { collectionTypeIds: [] } }).draftPanels()).toEqual([]);
+  });
+
   it("offers the add-on only for collection types with matching and size rules (MOD-3)", () => {
     expect(on().itemActions("pattern", "knitting-id")).toEqual([]);
     const none = buildRegistry(new Set(["projects"]), { projects: { collectionTypeIds: [] } });
@@ -112,6 +128,7 @@ describe("app shell", () => {
     expect(off.itemDetailPanels()).toEqual([]);
     expect(off.searchFilters()).toEqual([]);
     expect(off.exportSections()).toEqual([]);
+    expect(off.draftPanels()).toEqual([]);
     expect(off.statuses()).toEqual(coreStatuses);
     for (const type of ["fabric", "pattern", "interfacing", "thread", "zipper", "buttons", "notion"]) {
       expect(off.itemActions(type, sewing)).toEqual([]);
@@ -179,6 +196,10 @@ describe("extension registry", () => {
     expect(registry.itemActions("fabric").map((a) => a.key)).toEqual(["match"]);
     expect(registry.itemActions("pattern")).toEqual([]);
     expect(registry.exportSections().map((s) => s.key)).toEqual(["projects"]);
+    expect(registry.draftPanels().map((p) => p.key)).toEqual(["first", "later"]);
+    const slots = registry.draftPanels().map((p) => ({ ...p, element: null }));
+    expect(draftPanelsFor(slots, "fabric", "any").map((p) => p.key)).toEqual(["first"]);
+    expect(draftPanelsFor(slots, "pattern", "any").map((p) => p.key)).toEqual(["first", "later"]);
   });
 
   it("refuses to register the same add-on twice", () => {

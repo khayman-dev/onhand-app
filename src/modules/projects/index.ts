@@ -1,3 +1,4 @@
+import { DraftMatch } from "./match/DraftMatch";
 import { ItemProjects } from "./projects/ItemProjects";
 import type { Addon } from "@/core/extensions/registry";
 import { loadProjectsAvailability, readPrepared } from "./availability";
@@ -45,6 +46,14 @@ export const projectsAddon: Addon = {
       itemTypes: ["fabric"],
       collectionTypeIds,
       href: (itemId) => `/items/${itemId}/patterns`,
+    });
+    // A new fabric or pattern checked against the stash before it's saved (MATCH-4).
+    points.addDraftPanel({
+      key: "match",
+      label: "Match with my stash",
+      itemTypes: ["fabric", "pattern"],
+      collectionTypeIds,
+      component: DraftMatch,
     });
     // The projects an item is in, on its page (PROJ-4).
     points.addItemDetailPanel({ key: "projects", label: "In projects", component: ItemProjects, order: 10 });

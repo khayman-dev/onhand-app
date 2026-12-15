@@ -1,6 +1,7 @@
 import { sizeOrder } from "@/core/attributes/chartGrid";
 import { chartsFromAttributes } from "@/core/capture/patternRead";
-import { readFabricAdvice, type AdviceLists, type NotionNeed } from "@/modules/projects/rules/advice";
+import type { YardageEntry } from "@/core/ai/readPatternSleeve";
+import { readFabricAdvice, readNotions, type AdviceLists, type FabricAdvice, type NotionNeed } from "@/modules/projects/rules/advice";
 import { fabricFrom, matchFabric, type FabricMatch, type MatchResult, type MatchRules, type PatternNeeds, type Reason } from "@/modules/projects/rules/match";
 import { matchNotions } from "@/modules/projects/rules/notions";
 
@@ -34,8 +35,20 @@ export function adviceNote(match: FabricMatch): string | null {
   return `Suggested${a.view ? ` for view ${a.view}` : ""}: “${a.text}”`;
 }
 
-/** Results grouped as Match and Possible match, plus those left out, each in stash order (MATCH-5). */
-export type Grouped<T> = { match: T[]; possible: T[]; leftOut: T[] };
+/**
+ * Results grouped as Match and Possible match, plus those with too few
+ * details to tell and those left out, each in stash order (MATCH-5).
+ */
+export type Grouped<T> = { match: T[]; possible: T[]; unclear: T[]; leftOut: T[] };
+
+function empty<T>(): Grouped<T> {
+  return { match: [], possible: [], unclear: [], leftOut: [] };
+}
+
+/** The group for a result. */
+function groupFor<T>(grouped: Grouped<T>, result: MatchResult): T[] {
+  return result === "match" ? grouped.match : result === "possible" ? grouped.possible : result === "unclear" ? grouped.unclear : grouped.leftOut;
+}
 
 /** Every matchable fabric against the pattern, grouped (MATCH-1, MATCH-5). */
 export function fabricResults(
@@ -44,12 +57,11 @@ export function fabricResults(
   rules: MatchRules,
   lists: AdviceLists,
 ): Grouped<FabricRow> {
-  const grouped: Grouped<FabricRow> = { match: [], possible: [], leftOut: [] };
+  const grouped = empty<FabricRow>();
   for (const item of candidates) {
     if (item.type !== "fabric" || !matchable(item.status)) continue;
     const match = matchFabric(fabricFrom(item.attributes), needs, rules, lists);
-    const group = match.result === "match" ? grouped.match : match.result === "possible" ? grouped.possible : grouped.leftOut;
-    group.push({ item, match, note: adviceNote(match) });
+    groupFor(grouped, match.result).push({ item, match, note: adviceNote(match) });
   }
   return grouped;
 }
@@ -71,10 +83,10 @@ export function notionResults(
   const byId = new Map(usable.map((c) => [c.id, c]));
   const items = usable.map((c) => ({ id: c.id, type: c.type, name: c.title, attributes: c.attributes }));
   return matchNotions(needs, items, chart, rules).map(({ need, matches }) => {
-    const results: Grouped<NotionRow> = { match: [], possible: [], leftOut: [] };
+    const results = empty<NotionRow>();
     for (const m of matches) {
       const row = { item: byId.get(m.item.id)!, match: { result: m.result, reasons: m.reasons } };
-      (m.result === "match" ? results.match : m.result === "possible" ? results.possible : results.leftOut).push(row);
+      groupFor(results, m.result).push(row);
     }
     return { need, results };
   });
@@ -95,7 +107,7 @@ export function patternResults(
   rules: MatchRules,
   lists: AdviceLists,
 ): PatternGroups {
-  const grouped: PatternGroups = { match: [], possible: [], leftOut: [], noAdvice: [] };
+  const grouped: PatternGroups = { ...empty<FabricRow>(), noAdvice: [] };
   const have = fabricFrom(fabric);
   for (const item of patterns) {
     if (item.type !== "pattern" || !matchable(item.status)) continue;
@@ -108,7 +120,22 @@ export function patternResults(
     const yardage = charts?.yardage_chart ?? [];
     const order = sizeOrder(charts?.body_measurement_chart ?? [], yardage);
     const match = matchFabric(have, { advice, yardage, sizeOrder: order, selection: null, views: [] }, rules, lists);
-    (match.result === "match" ? grouped.match : match.result === "possible" ? grouped.possible : grouped.leftOut).push({ item, match, note: adviceNote(match) });
+    groupFor(grouped, match.result).push({ item, match, note: adviceNote(match) });
   }
   return grouped;
+}
+
+/** What a pattern's saved details say it needs, for matching (decision 0021). */
+export type PatternWording = { advice: FabricAdvice[]; notions: NotionNeed[]; yardage: YardageEntry[]; sizeOrder: string[] };
+
+/** A pattern's fabric advice, notions, and yardage, from its details as saved or about to be (MATCH-1, MATCH-4). */
+export function patternWording(attributes: Record<string, unknown>, lists: AdviceLists): PatternWording {
+  const charts = chartsFromAttributes(attributes)?.charts;
+  const yardage = charts?.yardage_chart ?? [];
+  return {
+    advice: (charts?.fabric_recommendations ?? []).flatMap((r) => readFabricAdvice(r, lists)),
+    notions: (charts?.notions_required ?? []).flatMap(readNotions),
+    yardage,
+    sizeOrder: sizeOrder(charts?.body_measurement_chart ?? [], yardage),
+  };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import { ActionBar } from "@/components/ActionBar";
 import { BackButton } from "@/components/BackButton";
 import { Button, ButtonLink } from "@/components/Button";
@@ -11,6 +11,7 @@ import type { ListValue } from "@/core/attributes/types";
 import { addOwnListValue } from "@/core/attributes/ownValues";
 import { preparePhoto, type PreparedPhoto } from "@/core/capture/preparePhoto";
 import { saveRoughRecord, type ItemTypeOption } from "@/core/capture/saveRoughRecord";
+import { DraftItemProvider, draftPanelsFor, type DraftItem, type DraftPanelSlot } from "@/core/extensions/draft";
 import { discardPendingAudio, keepPendingAudio } from "@/core/voice/pendingAudio";
 import { chartAttributes, combineDetails, conflicts, type Choice } from "@/core/capture/patternRead";
 import { chartChecks, startSpotCheck, type ChartKey, type SpotCheck } from "@/core/capture/spotCheck";
@@ -56,7 +57,7 @@ function subscribeToStorage(onChange: () => void) {
  * pick an item type, and save it with only those (a rough record). A pattern's front and back
  * sleeve photos go on one item. Details can be added later (STASH-2).
  */
-export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
+export function CaptureForm({ itemTypes, panels = [] }: { itemTypes: ItemTypeOption[]; panels?: DraftPanelSlot[] }) {
   const [step, setStep] = useState<Step>("edit");
   const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
   const [preparing, setPreparing] = useState(0);
@@ -253,6 +254,19 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
     input.current?.click();
   }
 
+  // The item as it would be saved now, for add-on panels such as matching
+  // (MATCH-4). Details that don't read yet are left out, with no messages.
+  const itemType = itemTypes.find((t) => t.id === typeId);
+  const draft = useMemo((): DraftItem | null => {
+    if (!itemType) return null;
+    const voiceRead = review ? readReview(review) : null;
+    const photoRead = isPattern && photoReview ? readReview(photoReview) : null;
+    const details = combineDetails(photoRead?.ok ? photoRead.details : null, voiceRead?.ok ? voiceRead.details : null, choices);
+    const charts = isPattern && patternRead ? chartAttributes(patternRead.proposal.charts, "not_checked") : {};
+    return { itemTypeKey: itemType.key, collectionTypeId: itemType.collectionTypeId, attributes: { ...charts, ...details?.attributes } };
+  }, [itemType, review, photoReview, isPattern, patternRead, choices]);
+  const draftPanels = draft ? draftPanelsFor(panels, draft.itemTypeKey, draft.collectionTypeId) : [];
+
   const savedType = itemTypes.find((t) => t.id === typeId)?.label.toLowerCase();
   const busy = step === "saving" || preparing > 0;
   // An item needs a photo or a description that was heard (VOICE-1).
@@ -325,6 +339,25 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
         </>
       ) : (
         <>
+          {/* First, since what's shown below depends on it: reading a pattern,
+              and add-on panels such as the stash check (product owner, 2026-12-15). */}
+          <section>
+            <h2 className="mb-3 text-label text-muted">Item type</h2>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Item type">
+              {itemTypes.map((t) => (
+                <Chip
+                  key={t.id}
+                  kind="radio"
+                  selected={typeId === t.id}
+                  size="large"
+                  onClick={() => setTypeId(t.id)}
+                >
+                  {t.label}
+                </Chip>
+              ))}
+            </div>
+          </section>
+
           <section>
             {photos.length === 0 ? (
               <Button size="large" fullWidth onClick={() => input.current?.click()} disabled={busy}>
@@ -396,6 +429,15 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
             )}
           </section>
 
+          {/* Add-on panels, such as checking the item against the stash
+              (MATCH-4), right after the details, so they're in view. */}
+          {draft && hasContent && step !== "saving" && draftPanels.length > 0 && (
+            <DraftItemProvider item={draft}>
+              {draftPanels.map((p) => (
+                <section key={p.key}>{p.element}</section>
+              ))}
+            </DraftItemProvider>
+          )}
 
           {isPattern && websiteConflicts.length > 0 && (
             <ChooseValues
@@ -428,23 +470,6 @@ export function CaptureForm({ itemTypes }: { itemTypes: ItemTypeOption[] }) {
               disabled={step === "saving"}
             />
           )}
-
-          <section>
-            <h2 className="mb-3 text-label text-muted">Item type</h2>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Item type">
-              {itemTypes.map((t) => (
-                <Chip
-                  key={t.id}
-                  kind="radio"
-                  selected={typeId === t.id}
-                  size="large"
-                  onClick={() => setTypeId(t.id)}
-                >
-                  {t.label}
-                </Chip>
-              ))}
-            </div>
-          </section>
 
           <ErrorText>{message}</ErrorText>
 

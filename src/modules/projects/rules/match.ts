@@ -19,7 +19,12 @@ import { viewLabels, yardageFor, type Selection } from "./yardage";
  * as they were entered, and shortfalls are given in the pattern's unit (UNIT-4).
  */
 
-export type MatchResult = "match" | "possible" | "left_out";
+/**
+ * Match, Possible match, not enough to tell, or left out (MATCH-5). A
+ * possible match needs at least one thing that fits; with only blanks or
+ * things that can't be checked, it's not enough to tell (product owner, 2026-12-15).
+ */
+export type MatchResult = "match" | "possible" | "unclear" | "left_out";
 
 /** What a reason is about. */
 export type ReasonTopic =
@@ -172,7 +177,16 @@ function adviceFor(advice: FabricAdvice[], views: readonly string[]): FabricAdvi
   return advice.filter((a) => !a.view || viewLabels(a.view).some((l) => views.includes(l)));
 }
 
-const rank: Record<MatchResult, number> = { match: 0, possible: 1, left_out: 2 };
+const rank: Record<MatchResult, number> = { match: 0, possible: 1, unclear: 2, left_out: 3 };
+
+/** What the pattern suggests about the fabric itself, which a possible match needs one fit on. */
+const fitTopics: readonly ReasonTopic[] = ["fabric_type", "fiber", "construction", "weight", "stretch"];
+
+/** A possible match with nothing that fits, only blanks or things that can't be checked, is not enough to tell. */
+function withFit(result: MatchResult, reasons: readonly Reason[]): MatchResult {
+  if (result !== "possible") return result;
+  return reasons.some((r) => r.status === "met" && fitTopics.includes(r.topic)) ? result : "unclear";
+}
 
 export function worst(results: MatchResult[]): MatchResult {
   return results.reduce((a, b) => (rank[b] > rank[a] ? b : a), "match");
@@ -187,14 +201,14 @@ export function resultOf(reason: Reason): MatchResult {
 function bestAdvice(fabric: Fabric, advice: FabricAdvice[], rules: MatchRules, lists: AdviceLists): FabricMatch {
   if (advice.length === 0) {
     return {
-      result: "possible",
+      result: "unclear",
       advice: null,
       reasons: [{ topic: "advice", status: "unsure", text: "The pattern has no fabric advice saved, so the fabric couldn't be checked." }],
     };
   }
   const checked = advice.map((a) => {
     const reasons = checkAdvice(fabric, a, rules, lists);
-    const result = worst(reasons.map(resultOf));
+    const result = withFit(worst(reasons.map(resultOf)), reasons);
     const problems = reasons.filter((r) => r.status !== "met").length;
     return { result, advice: a, reasons, problems };
   });
