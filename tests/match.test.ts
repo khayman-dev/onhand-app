@@ -26,6 +26,7 @@ const rules = readMatchRules({
     button_diameter: { rule: "within", amount: 1, unit: "mm" },
     zipper_length: { rule: "at_least_required" },
   },
+  construction_by_fabric_type: { woven: ["poplin", "lawn", "denim"], knit: ["jersey"] },
 })!;
 
 const m = (amount: number, unit: "yd" | "m" | "in" | "cm" | "oz" | "gsm", text = `${amount} ${unit}`) => ({ amount, unit, text });
@@ -227,7 +228,7 @@ describe("fabric amount", () => {
     expect(covers.result).toBe("match");
     const part = matchFabric(fabric({ yardage: m(3, "yd") }), needs({ yardage: chart, selection: null }), rules, lists);
     expect(part.result).toBe("possible");
-    expect(reason(part, "amount")!.text).toContain("is enough for view A, size 6");
+    expect(reason(part, "amount")!.text).toBe("Amount: 3 yd is enough for view A, sizes 6 to 14, not for view A, sizes 16 to 30.");
     const blank = matchFabric(fabric({ yardage: null }), needs({ yardage: chart, selection: null }), rules, lists);
     expect(reason(blank, "amount")!.text).toBe("Amount is blank. The pattern needs 2 yd to 5 yd.");
   });
@@ -253,5 +254,52 @@ describe("reading saved values", () => {
     });
     expect(readMatchRules({ tolerances: {} })).toBeNull();
     expect(rules.weightLabels).toEqual(["light", "medium", "heavy"]);
+  });
+});
+
+describe("product owner's examples (2026-12-15)", () => {
+  // A cotton poplin with no construction, stretch, or width entered.
+  const poplin = fabric({ constructions: [], width: null, weight: { label: "light" } });
+
+  it("poplin is a woven, so it doesn't fit a pattern for knits", () => {
+    const r = matchFabric(poplin, needs({ note: "Lightweight knits" }), rules, lists);
+    expect(r.result).toBe("left_out");
+    expect(reason(r, "construction")!.text).toBe("Construction is Woven, since poplin is. The pattern suggests Knit.");
+  });
+
+  it("filler such as “For best results” isn't read as a suggestion", () => {
+    const r = matchFabric(poplin, needs({ note: "For best results, use knits with 25% stretch" }), rules, lists);
+    expect(r.result).toBe("left_out");
+    expect(r.advice?.text).not.toBe("For best results");
+  });
+
+  it("lightweight poplin doesn't fit a pattern for tweed, a fabric the lists don't have", () => {
+    const r = matchFabric(poplin, needs({ note: "Lightweight tweed" }), rules, lists);
+    expect(r.result).toBe("left_out");
+    expect(reason(r, "fabric_type")!.text).toBe("Fabric type is Poplin. The pattern suggests “Lightweight tweed”.");
+  });
+
+  it("a fabric with no type is a possible match for tweed, saying the type is blank", () => {
+    const r = matchFabric(fabric({ fabricTypes: [] }), needs({ note: "Tweed" }), rules, lists);
+    expect(r.result).toBe("possible");
+    expect(reason(r, "fabric_type")!.status).toBe("blank");
+  });
+
+  it("a construction that's entered comes before the one its type implies", () => {
+    const r = matchFabric(fabric({ constructions: ["knit"] }), needs({ note: "Knits" }), rules, lists);
+    expect(reason(r, "construction")!.status).toBe("met");
+  });
+});
+
+describe("a word that's both a fiber and a fabric type", () => {
+  const withLinen = { ...lists, fabric_type: [...lists.fabric_type, { value: "linen", label: "Linen" }] };
+  const linen = () => ({ ...needs(), advice: readFabricAdvice({ view: null, note: "Linen" }, withLinen) });
+
+  it("linen is met by a linen fiber or a linen fabric type", () => {
+    const byFiber = matchFabric(fabric({ fibers: ["linen"], fabricTypes: [] }), linen(), rules, withLinen);
+    expect(byFiber.result).toBe("match");
+    const byType = matchFabric(fabric({ fibers: [], fabricTypes: ["linen"] }), linen(), rules, withLinen);
+    expect(byType.result).toBe("match");
+    expect(matchFabric(fabric({ fibers: ["cotton"] }), linen(), rules, withLinen).result).toBe("left_out");
   });
 });

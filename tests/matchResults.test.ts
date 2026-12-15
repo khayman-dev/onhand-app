@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { YardageEntry } from "@/core/ai/readPatternSleeve";
 import { readFabricAdvice, readNotions, type AdviceLists } from "@/modules/projects/rules/advice";
 import { readMatchRules } from "@/modules/projects/rules/match";
-import { fabricResults, matchable, notionResults, type Candidate } from "@/modules/projects/match/results";
+import { fabricResults, matchable, notionResults, patternResults, type Candidate } from "@/modules/projects/match/results";
 
 // Grouping stash fabric for a pattern as Match, Possible match, and left out (MATCH-1, MATCH-5 to MATCH-7).
 // Sample data only (OSS-3).
@@ -91,5 +91,55 @@ describe("notion results", () => {
     expect(r[0].results.possible.map((x) => x.item.title)).toEqual(["Zipper with no length"]);
     expect(r[0].results.leftOut.map((x) => x.item.title)).toEqual(["Short zipper"]);
     expect(r[1].results).toEqual({ match: [], possible: [], leftOut: [] });
+  });
+});
+
+describe("patterns for a fabric (MATCH-2)", () => {
+  const chart = (amount: number) => ({
+    fabric_recommendations: [{ view: "B", note: "Poplin, lawn" }],
+    yardage_chart: {
+      check: "spot_checked",
+      entries: [8, 10, 12, 14].map((size, i) => ({
+      size: String(size),
+      view: "B",
+      material: "Fabric",
+      nap: null,
+      fabric_width: { amount: 60, unit: "in", text: "60 in" },
+      amount: amount + i * 0.5,
+      unit: "yd",
+      original_text: `${amount + i * 0.5} yd`,
+      })),
+    },
+  });
+  const pattern = (title: string, status: string, attributes: Record<string, unknown>): Candidate => ({
+    id: title,
+    type: "pattern",
+    title,
+    status,
+    thumbnailUrl: null,
+    attributes,
+  });
+  const lawn = { fabric_type: "lawn", width: { amount: 150, unit: "cm", text: "150 cm" }, yardage: { amount: 3, unit: "yd", text: "3 yd" } };
+
+  it("groups the stash patterns by how the fabric fits, and keeps patterns with no suggestions apart", () => {
+    const r = patternResults(
+      lawn,
+      [
+        pattern("Blouse", "available", chart(1)),
+        pattern("Dress", "available", chart(2)),
+        pattern("Jeans", "allocated", { ...chart(1), fabric_recommendations: [{ view: null, note: "Denim" }] }),
+        pattern("Mystery", "available", { yardage_chart: chart(1).yardage_chart }),
+        pattern("Wished-for skirt", "wishlist", chart(1)),
+      ],
+      rules,
+      lists,
+    );
+    expect(r.match.map((x) => x.item.title)).toEqual(["Blouse"]);
+    expect(r.match[0].note).toBe("Suggested for view B: “lawn”");
+    expect(r.possible.map((x) => x.item.title)).toEqual(["Dress"]);
+    const amount = r.possible[0].match.reasons.find((x) => x.topic === "amount")!;
+    expect(amount.text).toBe("Amount: 3 yd is enough for view B, sizes 8 to 12, not for view B, size 14.");
+    expect(r.leftOut.map((x) => x.item.title)).toEqual(["Jeans"]);
+    expect(r.noAdvice.map((x) => x.title)).toEqual(["Mystery"]);
   });
 });

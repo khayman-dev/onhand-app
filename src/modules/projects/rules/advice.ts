@@ -44,7 +44,41 @@ export type FabricAdvice = {
   weight: Weight | null;
   /** Whether anything was found to check a fabric against. */
   understood: boolean;
+  /**
+   * Words that seem to name a fabric the lists don't have, such as "tweed",
+   * so the match can say it couldn't check them rather than skip them.
+   */
+  unknownWords: string[];
 };
+
+// Words that describe or join fabric advice rather than name a fabric.
+const filler = new Set(
+  (
+    "a an and or of in on the to for with from by as at is are be use used using such like similar other others also only " +
+    "best results result suggested suggest recommended recommend fabric fabrics material materials type types weight weights " +
+    "stretch stretchy across grain crosswise lengthwise width length way two four all any most more less some very " +
+    "soft stable drapey drape firm crisp sheer fine smooth light medium heavy moderate mid lightweight midweight heavyweight " +
+    "blend blends view views garment garments yd yds in inch inches cm mm oz gsm " +
+    "something anything good suitable choice choices see back envelope pattern patterns note notes not without nap " +
+    "please ideal ideally preferably either both each one them this that these those will can should"
+  ).split(" "),
+);
+
+/** Words in the text that aren't list values, amounts, or filler: possibly a fabric the lists don't have. */
+function unknownIn(text: string, lists: AdviceLists): string[] {
+  let rest = ` ${text.toLowerCase().replace(withUnit, " ").replace(/\d+(?:\.\d+)?\s*%/g, " ")} `;
+  for (const list of [lists.fabric_type, lists.fiber, lists.fabric_construction, lists.fabric_weight]) {
+    const names = list
+      .flatMap((v) => [v.label, ...(v.aliases ?? [])].map((n) => n.toLowerCase()))
+      .filter((n) => n.trim() !== "")
+      .sort((a, b) => b.length - a.length);
+    for (const name of names) {
+      rest = rest.replace(new RegExp(`(?<![a-z])${escape(name).replace(/[\s-]+/g, "[\\s-]+")}(?:e?s)?(?![a-z])`, "g"), " ");
+    }
+  }
+  const words = rest.split(/[^a-z]+/).filter((w) => w.length >= 3 && !filler.has(w) && !filler.has(w.replace(/e?s$/, "")));
+  return [...new Set(words)];
+}
 
 const fractionChars = "½⅓⅔¼¾⅛⅜⅝⅞";
 const amount = `(?:\\d+(?:[ -]\\d+\\s*/\\s*\\d+)|\\d+\\s*/\\s*\\d+|\\d*\\.\\d+|\\d+\\s*[${fractionChars}]|[${fractionChars}]|\\d+)`;
@@ -145,11 +179,13 @@ export function readFabricAdvice(recommendation: { view: string | null; note: st
     const constructions = own.length > 0 ? own : parts.length > 1 ? sharedConstruction : [];
     const stretchPercent = findStretch(text) ?? sharedStretch;
     const weight = findWeight(text, lists.fabric_weight) ?? sharedWeight;
-    const understood = fabricTypes.length + fibers.length + own.length > 0 || stretchPercent !== null || findWeight(text, lists.fabric_weight) !== null;
-    return { view: recommendation.view, text, fibers, constructions, fabricTypes, stretchPercent, weight, understood };
+    // Only what this part says itself counts, so filler such as "For best results" isn't read as a fabric.
+    const understood = fabricTypes.length + fibers.length + own.length > 0 || findStretch(text) !== null || findWeight(text, lists.fabric_weight) !== null;
+    const unknownWords = fabricTypes.length === 0 ? unknownIn(text, lists) : [];
+    return { view: recommendation.view, text, fibers, constructions, fabricTypes, stretchPercent, weight, understood, unknownWords };
   });
   // A part with nothing in it, such as "blends", doesn't make a fabric of its own when others were read.
-  const useful = read.filter((a) => a.understood);
+  const useful = read.filter((a) => a.understood || a.unknownWords.length > 0);
   return useful.length > 0 ? useful : read.slice(0, 1);
 }
 
