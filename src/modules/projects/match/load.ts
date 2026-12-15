@@ -86,7 +86,7 @@ export type PatternMatchData = {
 };
 
 /** The item types notions are matched against (MATCH-3). */
-const notionTypes = ["zipper", "buttons", "interfacing", "thread", "other_notion"];
+export const notionTypes = ["zipper", "buttons", "interfacing", "thread", "other_notion"];
 
 /**
  * The pattern's fabric advice and notions, read from its saved wording

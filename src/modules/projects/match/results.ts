@@ -1,6 +1,7 @@
 import { sizeOrder } from "@/core/attributes/chartGrid";
 import { chartsFromAttributes } from "@/core/capture/patternRead";
-import { readFabricAdvice, type AdviceLists, type NotionNeed } from "@/modules/projects/rules/advice";
+import type { YardageEntry } from "@/core/ai/readPatternSleeve";
+import { readFabricAdvice, readNotions, type AdviceLists, type FabricAdvice, type NotionNeed } from "@/modules/projects/rules/advice";
 import { fabricFrom, matchFabric, type FabricMatch, type MatchResult, type MatchRules, type PatternNeeds, type Reason } from "@/modules/projects/rules/match";
 import { matchNotions } from "@/modules/projects/rules/notions";
 
@@ -111,4 +112,19 @@ export function patternResults(
     (match.result === "match" ? grouped.match : match.result === "possible" ? grouped.possible : grouped.leftOut).push({ item, match, note: adviceNote(match) });
   }
   return grouped;
+}
+
+/** What a pattern's saved details say it needs, for matching (decision 0021). */
+export type PatternWording = { advice: FabricAdvice[]; notions: NotionNeed[]; yardage: YardageEntry[]; sizeOrder: string[] };
+
+/** A pattern's fabric advice, notions, and yardage, from its details as saved or about to be (MATCH-1, MATCH-4). */
+export function patternWording(attributes: Record<string, unknown>, lists: AdviceLists): PatternWording {
+  const charts = chartsFromAttributes(attributes)?.charts;
+  const yardage = charts?.yardage_chart ?? [];
+  return {
+    advice: (charts?.fabric_recommendations ?? []).flatMap((r) => readFabricAdvice(r, lists)),
+    notions: (charts?.notions_required ?? []).flatMap(readNotions),
+    yardage,
+    sizeOrder: sizeOrder(charts?.body_measurement_chart ?? [], yardage),
+  };
 }

@@ -56,6 +56,22 @@ export type ItemAction = {
   href: (itemId: string) => string;
 };
 
+/**
+ * A panel on Add an item, shown before Save, such as checking the new item
+ * against the stash (MATCH-4). Its component reads the unsaved item with
+ * `useDraftItem` from `@/core/extensions/draft`, and must be a client component.
+ */
+export type DraftPanel = {
+  key: string;
+  label: string;
+  /** Item type keys the panel applies to. Leave out for every type. */
+  itemTypes?: readonly string[];
+  /** Collection type ids the panel applies to. Leave out for every collection type. */
+  collectionTypeIds?: readonly string[];
+  component: ComponentType;
+  order?: number;
+};
+
 /** A section in the CSV export, so it includes add-on data (CSV-5, MOD-6). */
 export type ExportSection = {
   key: string;
@@ -70,6 +86,7 @@ export type ExtensionPoints = {
   addSearchFilter(filter: SearchFilter): void;
   addItemAction(action: ItemAction): void;
   addExportSection(section: ExportSection): void;
+  addDraftPanel(panel: DraftPanel): void;
 };
 
 /** An add-on, as the app shell registers it. */
@@ -108,6 +125,8 @@ export type Registry = {
   /** Actions for an item type, in a collection type when given. */
   itemActions(itemType: string, collectionTypeId?: string): readonly ItemAction[];
   exportSections(): readonly ExportSection[];
+  /** Panels on Add an item, in order. Each says which item and collection types it's for. */
+  draftPanels(): readonly DraftPanel[];
 };
 
 const byOrder = (a: { order?: number }, b: { order?: number }) =>
@@ -121,6 +140,7 @@ export function createRegistry(): Registry {
   const filters: SearchFilter[] = [];
   const actions: ItemAction[] = [];
   const exports: ExportSection[] = [];
+  const drafts: DraftPanel[] = [];
 
   const statuses = (): StatusOption[] => [...coreStatuses, ...extraStatuses];
 
@@ -142,6 +162,7 @@ export function createRegistry(): Registry {
         addSearchFilter: (filter) => filters.push(filter),
         addItemAction: (action) => actions.push(action),
         addExportSection: (section) => exports.push(section),
+        addDraftPanel: (panel) => drafts.push(panel),
       }, prepared);
     },
     addonKeys: () => [...addons],
@@ -163,5 +184,6 @@ export function createRegistry(): Registry {
           (!a.collectionTypeIds || (collectionTypeId !== undefined && a.collectionTypeIds.includes(collectionTypeId))),
       ),
     exportSections: () => [...exports],
+    draftPanels: () => [...drafts].sort(byOrder),
   };
 }

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { YardageEntry } from "@/core/ai/readPatternSleeve";
 import { readFabricAdvice, readNotions, type AdviceLists } from "@/modules/projects/rules/advice";
 import { readMatchRules } from "@/modules/projects/rules/match";
-import { fabricResults, matchable, notionResults, patternResults, type Candidate } from "@/modules/projects/match/results";
+import { chartAttributes } from "@/core/capture/patternRead";
+import { fabricResults, matchable, notionResults, patternResults, patternWording, type Candidate } from "@/modules/projects/match/results";
 
 // Grouping stash fabric for a pattern as Match, Possible match, and left out (MATCH-1, MATCH-5 to MATCH-7).
 // Sample data only (OSS-3).
@@ -141,5 +142,45 @@ describe("patterns for a fabric (MATCH-2)", () => {
     expect(amount.text).toBe("Amount: 3 yd is enough for view B, sizes 8 to 12, not for view B, size 14.");
     expect(r.leftOut.map((x) => x.item.title)).toEqual(["Jeans"]);
     expect(r.noAdvice.map((x) => x.title)).toEqual(["Mystery"]);
+  });
+});
+
+describe("a pattern not saved yet (MATCH-4)", () => {
+  // The details as Add an item has them: charts read from the photos, not checked yet.
+  const draft = chartAttributes(
+    {
+      views: [{ label: "A", name: "Top" }],
+      yardage_chart: yardage,
+      body_measurement_chart: [],
+      finished_measurements: [],
+      fabric_recommendations: [{ view: "A", note: "Poplin, lawn" }],
+      notions_required: [{ view: "A", note: "22 in zipper" }],
+    },
+    "not_checked",
+  );
+
+  it("reads the fabric suggestions, notions, and yardage as for a saved pattern", () => {
+    const w = patternWording(draft, lists);
+    expect(w.advice.map((a) => a.text)).toEqual(["Poplin", "lawn"]);
+    expect(w.notions.map((n) => [n.kind, n.text])).toEqual([["zipper", "22 in zipper"]]);
+    expect(w.yardage).toEqual(yardage);
+    expect(w.sizeOrder).toEqual(["12"]);
+  });
+
+  it("matches the stash fabric against it", () => {
+    const w = patternWording(draft, lists);
+    const r = fabricResults(
+      [fabric("Blue poplin", "available", { fabric_type: "poplin", yardage: { amount: 3, unit: "yd", text: "3 yd" } })],
+      { advice: w.advice, yardage: w.yardage, sizeOrder: w.sizeOrder, selection: null, views: [] },
+      rules,
+      lists,
+    );
+    expect(r.match.map((x) => x.item.title)).toEqual(["Blue poplin"]);
+  });
+
+  it("has nothing to match before the photos are read", () => {
+    const w = patternWording({}, lists);
+    expect(w.advice).toEqual([]);
+    expect(w.notions).toEqual([]);
   });
 });

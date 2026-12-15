@@ -25,6 +25,7 @@ One short record per major choice. Number them in order. Never edit an accepted 
 | [0019](0019-add-from-link-later.md) | Adding a pattern from a pasted link moves to Later | Accepted |
 | [0020](0020-addon-prepare-step.md) | Add-ons read what they need before they register, so they can be offered only where they have rules | Accepted |
 | [0021](0021-reading-fabric-advice-with-rules.md) | Matching reads a pattern's fabric advice and notions from the saved wording, with rules | Accepted |
+| [0022](0022-add-on-panels-on-add-an-item.md) | Add-ons can show a panel on Add an item, before Save, which sees the unsaved item | Accepted |
 
 ## Template
 

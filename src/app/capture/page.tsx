@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { loadRegistry } from "@/app/addons";
 import { BackButton } from "@/components/BackButton";
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { brand } from "@/config/brand";
@@ -26,9 +27,18 @@ export default function CapturePage() {
 
 async function CaptureWithItemTypes() {
   await connection();
-  const itemTypes = await getItemTypes(await createClient());
+  const supabase = await createClient();
+  const [itemTypes, registry] = await Promise.all([getItemTypes(supabase), loadRegistry(supabase)]);
+  // Add-on panels shown before Save, such as checking the item against the
+  // stash (MATCH-4). Sent as elements, since component types can't reach the browser.
+  const panels = registry.draftPanels().map((p) => ({
+    key: p.key,
+    itemTypes: p.itemTypes,
+    collectionTypeIds: p.collectionTypeIds,
+    element: <p.component />,
+  }));
   // A new key on every visit gives a fresh form. Next.js keeps screens you
   // leave and shows them as they were, which would bring back the last
   // "Saved" screen and its photos.
-  return <CaptureForm key={crypto.randomUUID()} itemTypes={itemTypes} />;
+  return <CaptureForm key={crypto.randomUUID()} itemTypes={itemTypes} panels={panels} />;
 }

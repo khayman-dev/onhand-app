@@ -23,6 +23,7 @@ export function NotionMatches({
   selection,
   views,
   backHref,
+  linked = true,
 }: {
   needs: NotionNeed[];
   items: Candidate[];
@@ -32,6 +33,8 @@ export function NotionMatches({
   selection: Selection | null;
   views: string[];
   backHref: string;
+  /** Whether each item opens its page. */
+  linked?: boolean;
 }) {
   const results = useMemo(
     () => notionResults(needs, items, { yardage, sizeOrder, selection, views }, rules),
@@ -53,9 +56,9 @@ export function NotionMatches({
               {need.view && <span className="font-normal text-muted"> · View {need.view}</span>}
             </h3>
             {r.match.length + r.possible.length === 0 && <p className="text-small text-muted">None in your stash.</p>}
-            <MatchGroup small title="Match" rows={r.match} backHref={backHref} />
-            <MatchGroup small title="Possible match" rows={r.possible} backHref={backHref} />
-            <LeftOut rows={r.leftOut} what={["doesn't", "don't"]} backHref={backHref} />
+            <MatchGroup small title="Match" rows={r.match} backHref={backHref} linked={linked} />
+            <MatchGroup small title="Possible match" rows={r.possible} backHref={backHref} linked={linked} />
+            <LeftOut rows={r.leftOut} what={["doesn't", "don't"]} backHref={backHref} linked={linked} />
           </div>
         ))
       )}
