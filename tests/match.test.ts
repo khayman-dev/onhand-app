@@ -290,3 +290,16 @@ describe("product owner's examples (2026-12-15)", () => {
     expect(reason(r, "construction")!.status).toBe("met");
   });
 });
+
+describe("a word that's both a fiber and a fabric type", () => {
+  const withLinen = { ...lists, fabric_type: [...lists.fabric_type, { value: "linen", label: "Linen" }] };
+  const linen = () => ({ ...needs(), advice: readFabricAdvice({ view: null, note: "Linen" }, withLinen) });
+
+  it("linen is met by a linen fiber or a linen fabric type", () => {
+    const byFiber = matchFabric(fabric({ fibers: ["linen"], fabricTypes: [] }), linen(), rules, withLinen);
+    expect(byFiber.result).toBe("match");
+    const byType = matchFabric(fabric({ fibers: [], fabricTypes: ["linen"] }), linen(), rules, withLinen);
+    expect(byType.result).toBe("match");
+    expect(matchFabric(fabric({ fibers: ["cotton"] }), linen(), rules, withLinen).result).toBe("left_out");
+  });
+});

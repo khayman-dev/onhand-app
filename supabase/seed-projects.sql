@@ -51,8 +51,8 @@ cross join (values
     "weight_label_vs_measured": "possible_match",
     "informational_only": ["color", "print"],
     "construction_by_fabric_type": {
-      "woven": ["quilting", "muslin", "lawn", "voile", "poplin", "gauze", "double_gauze", "chambray", "denim", "twill", "canvas", "flannel", "chiffon", "satin", "corduroy"],
-      "knit": ["jersey", "ribbed", "french_terry", "interlock", "fleece"]
+      "woven": ["quilting", "muslin", "lawn", "voile", "poplin", "gauze", "double_gauze", "chambray", "denim", "twill", "canvas", "flannel", "chiffon", "satin", "corduroy", "tweed", "gabardine", "broadcloth", "batiste", "seersucker", "challis", "oxford", "sateen", "taffeta", "organza", "georgette", "charmeuse", "crepe_de_chine", "dupioni", "brocade", "eyelet", "suiting", "coating", "linen"],
+      "knit": ["jersey", "ribbed", "french_terry", "interlock", "fleece", "ponte", "double_knit", "sweater_knit", "scuba", "tricot", "velour"]
     },
     "tolerances": {
       "fabric_amount": {"rule": "at_least_required"},

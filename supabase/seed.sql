@@ -170,6 +170,35 @@ cross join (values
   ('fabric_type', false, 'satin',        'Satin',        20),
   ('fabric_type', false, 'velvet',       'Velvet',       21),
   ('fabric_type', false, 'corduroy',     'Corduroy',     22),
+  ('fabric_type', false, 'tweed',          'Tweed',          23),
+  ('fabric_type', false, 'gabardine',      'Gabardine',      24),
+  ('fabric_type', false, 'broadcloth',     'Broadcloth',     25),
+  ('fabric_type', false, 'batiste',        'Batiste',        26),
+  ('fabric_type', false, 'seersucker',     'Seersucker',     27),
+  ('fabric_type', false, 'challis',        'Challis',        28),
+  ('fabric_type', false, 'oxford',         'Oxford cloth',   29),
+  ('fabric_type', false, 'sateen',         'Sateen',         30),
+  ('fabric_type', false, 'taffeta',        'Taffeta',        31),
+  ('fabric_type', false, 'organza',        'Organza',        32),
+  ('fabric_type', false, 'georgette',      'Georgette',      33),
+  ('fabric_type', false, 'charmeuse',      'Charmeuse',      34),
+  ('fabric_type', false, 'crepe_de_chine', 'Crepe de chine', 35),
+  ('fabric_type', false, 'dupioni',        'Dupioni',        36),
+  ('fabric_type', false, 'brocade',        'Brocade',        37),
+  ('fabric_type', false, 'eyelet',         'Eyelet',         38),
+  ('fabric_type', false, 'suiting',        'Suiting',        39),
+  ('fabric_type', false, 'coating',        'Coating',        40),
+  ('fabric_type', false, 'ponte',          'Ponte',          41),
+  ('fabric_type', false, 'double_knit',    'Double knit',    42),
+  ('fabric_type', false, 'sweater_knit',   'Sweater knit',   43),
+  ('fabric_type', false, 'scuba',          'Scuba',          44),
+  ('fabric_type', false, 'tricot',         'Tricot',         45),
+  ('fabric_type', false, 'velour',         'Velour',         46),
+  ('fabric_type', false, 'lace',           'Lace',           47),
+  ('fabric_type', false, 'tulle',          'Tulle',          48),
+  ('fabric_type', false, 'jacquard',       'Jacquard',       49),
+  ('fabric_type', false, 'boucle',         'Bouclé',         50),
+  ('fabric_type', false, 'linen',          'Linen',          51),
 
   -- Color
   ('color', false, 'black',      'Black',      1),
@@ -313,6 +342,16 @@ update public.list_values set aliases = array['Waist girth']
   where list_key = 'measurement_type' and value = 'waist' and user_id is null;
 update public.list_values set aliases = array['Hip', 'Hips', 'Hip girth']
   where list_key = 'measurement_type' and value = 'hip' and user_id is null;
+
+-- Other names for fabric types, matched when reading a pattern's fabric suggestions.
+update public.list_values set aliases = array['Oxford']
+  where list_key = 'fabric_type' and value = 'oxford' and user_id is null;
+update public.list_values set aliases = array['Dupion']
+  where list_key = 'fabric_type' and value = 'dupioni' and user_id is null;
+update public.list_values set aliases = array['Ponte di Roma']
+  where list_key = 'fabric_type' and value = 'ponte' and user_id is null;
+update public.list_values set aliases = array['Boucle']
+  where list_key = 'fabric_type' and value = 'boucle' and user_id is null;
 
 -- How to take each body measurement, shown when recording one (MEAS-2).
 update public.list_values l

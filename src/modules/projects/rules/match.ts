@@ -236,8 +236,12 @@ function checkAdvice(fabric: Fabric, advice: FabricAdvice, rules: MatchRules, li
         : { topic: "fabric_type", status: "blank", text: `Fabric type is blank. The pattern suggests ${quoted} (${words}).` },
     );
   }
-  shared("fabric_type", "Fabric type", advice.fabricTypes, fabric.fabricTypes, lists.fabric_type);
-  shared("fiber", "Fiber", advice.fibers, fabric.fibers, lists.fiber);
+  // A word that's both a fiber and a fabric type, such as linen, is met by either.
+  const twoWay = advice.fabricTypes.filter((t) => advice.fibers.includes(t));
+  const asFiber = twoWay.filter((t) => fabric.fibers.includes(t));
+  const asType = twoWay.filter((t) => fabric.fabricTypes.includes(t));
+  shared("fabric_type", "Fabric type", advice.fabricTypes, [...new Set([...fabric.fabricTypes, ...asFiber])], lists.fabric_type);
+  shared("fiber", "Fiber", advice.fibers, [...new Set([...fabric.fibers, ...asType])], lists.fiber);
   // A blank construction can be told from the fabric type, such as poplin being a woven (match rules).
   const implied = fabric.constructions.length > 0 ? [] : impliedConstructions(fabric.fabricTypes, rules);
   shared(
