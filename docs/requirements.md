@@ -25,6 +25,7 @@
 - Moved adding a pattern from a pasted link to Later (2026-12-13, product owner, decision 0019). The website read stays, reached from a photo through CAP-11, so CAP-5 keeps its priority for links the app proposes and the user confirms.
 - Pattern charts with two size ranges that share sizes, such as 00-16 and 12-30, or B cup and D cup ranges, keep each entry's range label, from photos and websites. Charts with one range have no label (Section 6, 2026-12-07, product owner).
 - Size rules (Section 7B, 2026-12-13, product owner): tops, coats, jackets, and dresses are picked mainly by bust, and pants, skirts, and shorts by full hip. Dresses also use hip. Waist is adjusted in fitting, so it's a fitting note and never picks the size. High bust counts only when the pattern's chart lists it. Changed the skirt example in Section 8 to match.
+- Match rules (Section 7B, 2026-12-15, product owner): a possible match needs at least one thing that fits, such as the fabric type, fiber, construction, weight, or stretch. A fabric with only blanks, or advice that can't be checked, is "not enough details to tell" and is listed apart, closed. Lining, underlining, and interlining suggestions are left out of matching the main fabric for now; matching linings is planned for later.
 - Changed CAP-6 (2026-11-29): pattern charts are spot-checked, not reviewed entry by entry. The user confirms one entry per chart plus any entries the app flags. Added two Section 8 examples.
 - Changed what a saved item needs (Section 6, 2026-11-29): a name, photo, attribute value, notes, or spoken description text, not only a name or photo, so an item described by voice can be saved without a photo. Items with no name show a title built from their attributes.
 
@@ -135,6 +136,7 @@ Version 1 supports sewing, released in these phases (order changed 2026-11-29 by
 ### Planned for later
 
 - AI matching and project suggestions
+- Matching lining, underlining, and interlining fabric against a pattern's lining suggestions (product owner, 2026-12-15)
 - Bulk capture: many items photographed in a row, read in the background, and reviewed later (CAP-8 to CAP-10, VOICE-10)
 - Adding a pattern from a pasted link on Add an item (decision 0019)
 - Voice entry beyond stash items, such as body measurements
@@ -593,7 +595,8 @@ Version 1 uses structured rules. Matching does not use AI.
 | Result | Rule |
 |---|---|
 | Match | Every required attribute has a value, and every value meets the requirement. |
-| Possible match | One or more required attributes are blank, or the amount is short. The app states what is blank or how much more is needed. |
+| Possible match | At least one required attribute meets the requirement, and others are blank, or the amount is short. The app states what is blank or how much more is needed. |
+| Not enough details to tell | Nothing that's entered meets the requirement or conflicts with it: the attributes are blank, or the pattern's advice can't be checked. Listed apart, closed, with what to add (2026-12-15). |
 | Left out | A required attribute has a value that conflicts with the requirement. |
 
 Additional rules:
@@ -608,6 +611,7 @@ Additional rules:
 - When the user selects no size, the app shows the range across the chart and returns a possible match if the fabric covers only part of that range.
 - If no yardage entry fits the fabric's width, the app marks the amount as unknown and returns a possible match.
 - Color and print inform the user. They do not affect a match unless the user filters by them.
+- Only the main fabric is matched. Lining, underlining, and interlining suggestions are left out for now (2026-12-15).
 
 ### Units of measure (add-on)
 

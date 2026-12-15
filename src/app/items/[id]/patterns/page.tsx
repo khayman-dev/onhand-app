@@ -11,7 +11,7 @@ import { brand } from "@/config/brand";
 import { getItemTypes } from "@/core/capture/itemTypes";
 import { getItem } from "@/core/items/browse";
 import { getAdviceLists, getMatchRules, loadCandidates } from "@/modules/projects/match/load";
-import { LeftOut, MatchGroup } from "@/modules/projects/match/MatchRows";
+import { LeftOut, MatchGroup, Unclear } from "@/modules/projects/match/MatchRows";
 import { patternResults } from "@/modules/projects/match/results";
 import { createClient } from "@/lib/supabase/server";
 
@@ -75,6 +75,12 @@ async function FabricPatterns({ params }: { params: PageProps<"/items/[id]/patte
           )}
           <MatchGroup title="Match" rows={results.match} backHref={backHref} />
           <MatchGroup title="Possible match" rows={results.possible} backHref={backHref} />
+          <Unclear
+            rows={results.unclear}
+            what={["pattern", "patterns"]}
+            hint="Add this fabric's type, fiber, or construction to check these."
+            backHref={backHref}
+          />
           <LeftOut rows={results.leftOut} what={["pattern doesn't", "patterns don't"]} backHref={backHref} />
           {results.noAdvice.length > 0 && (
             <details className="text-small">

@@ -6,7 +6,7 @@ import type { AdviceLists, FabricAdvice } from "@/modules/projects/rules/advice"
 import type { MatchRules } from "@/modules/projects/rules/match";
 import type { Selection } from "@/modules/projects/rules/yardage";
 import { listText } from "@/modules/projects/sizes/explain";
-import { LeftOut, MatchGroup } from "./MatchRows";
+import { LeftOut, MatchGroup, Unclear } from "./MatchRows";
 import { fabricResults, type Candidate } from "./results";
 
 /**
@@ -63,6 +63,13 @@ export function FabricMatches({
       {none && <p className="text-small">No fabric in your stash fits this pattern.</p>}
       <MatchGroup title="Match" rows={results.match} backHref={backHref} linked={linked} />
       <MatchGroup title="Possible match" rows={results.possible} backHref={backHref} linked={linked} />
+      <Unclear
+        rows={results.unclear}
+        what={["fabric", "fabrics"]}
+        hint={advice.length === 0 ? "The pattern has no fabric suggestions saved to check against." : "Add a fabric type, fiber, or construction to these fabrics to check them."}
+        backHref={backHref}
+        linked={linked}
+      />
       <LeftOut rows={results.leftOut} what={["fabric doesn't", "fabrics don't"]} backHref={backHref} linked={linked} />
     </section>
   );

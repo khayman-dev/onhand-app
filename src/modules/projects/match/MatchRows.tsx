@@ -31,6 +31,38 @@ export function LeftOut({
   );
 }
 
+/**
+ * Items with too few details to tell, with nothing that fits and nothing
+ * that conflicts: counted, and opened to see what's blank.
+ */
+export function Unclear({
+  rows,
+  what,
+  hint,
+  backHref,
+  linked = true,
+}: {
+  rows: { item: Candidate; match: { reasons: Reason[] }; note?: string | null }[];
+  what: [string, string];
+  /** What to add to tell, such as the fabric type. */
+  hint: string;
+  backHref: string;
+  linked?: boolean;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <details className="text-small">
+      <summary className="cursor-pointer text-muted">
+        {rows.length} {rows.length === 1 ? what[0] : what[1]}: not enough details to tell
+      </summary>
+      <p className="mt-1 text-caption text-subtle">{hint}</p>
+      <div className="mt-2">
+        <MatchGroup title={null} rows={rows} backHref={backHref} linked={linked} />
+      </div>
+    </details>
+  );
+}
+
 /** One group of results, such as Match, with what was checked for each item. */
 export function MatchGroup({
   title,

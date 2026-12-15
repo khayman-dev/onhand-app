@@ -9,7 +9,7 @@ import type { AdviceLists } from "@/modules/projects/rules/advice";
 import type { MatchRules } from "@/modules/projects/rules/match";
 import { FabricMatches } from "./FabricMatches";
 import { getAdviceLists, getMatchRules, loadCandidates, notionTypes } from "./load";
-import { LeftOut, MatchGroup } from "./MatchRows";
+import { LeftOut, MatchGroup, Unclear } from "./MatchRows";
 import { NotionMatches } from "./NotionMatches";
 import { patternResults, patternWording, type Candidate } from "./results";
 
@@ -100,6 +100,13 @@ function FabricDraftResults({ attributes, loaded, rules }: { attributes: Record<
       )}
       <MatchGroup title="Match" rows={results.match} backHref="/capture" linked={false} />
       <MatchGroup title="Possible match" rows={results.possible} backHref="/capture" linked={false} />
+      <Unclear
+        rows={results.unclear}
+        what={["pattern", "patterns"]}
+        hint="Add the fabric's type, fiber, or construction above to check these."
+        backHref="/capture"
+        linked={false}
+      />
       <LeftOut rows={results.leftOut} what={["pattern doesn't", "patterns don't"]} backHref="/capture" linked={false} />
     </>
   );

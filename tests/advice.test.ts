@@ -135,3 +135,13 @@ describe("wording the lists don't have (product owner, 2026-12-15)", () => {
     expect(readFabricAdvice({ view: null, note: "Lightweight knits" }, lists)[0].unknownWords).toEqual([]);
   });
 });
+
+describe("linings (product owner, 2026-12-15)", () => {
+  it("leaves out lining, underlining, and interlining suggestions, matching only the main fabric for now", () => {
+    expect(readFabricAdvice({ view: "B", note: "Underlining: Chiffon" }, lists)).toEqual([]);
+    expect(readFabricAdvice({ view: null, note: "Lining: Voile" }, lists)).toEqual([]);
+    expect(readFabricAdvice({ view: null, note: "Interlining: Lawn" }, lists)).toEqual([]);
+    const main = readFabricAdvice({ view: null, note: "Crepe, gabardine. Lining: Voile" }, lists);
+    expect(main.map((a) => a.fabricTypes)).toEqual([["crepe"], ["gabardine"]]);
+  });
+});

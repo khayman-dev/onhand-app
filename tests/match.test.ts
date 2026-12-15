@@ -154,9 +154,9 @@ describe("fabric advice", () => {
     expect(r.result).toBe("match");
   });
 
-  it("a blank value is a possible match, saying what's blank", () => {
+  it("a blank value with nothing that fits is not enough to tell, saying what's blank (product owner, 2026-12-15)", () => {
     const r = matchFabric(fabric({ fabricTypes: [] }), needs({ note: "Poplin" }), rules, lists);
-    expect(r.result).toBe("possible");
+    expect(r.result).toBe("unclear");
     expect(reason(r, "fabric_type")).toMatchObject({ status: "blank", text: "Fabric type is blank. The pattern suggests Poplin." });
   });
 
@@ -177,15 +177,22 @@ describe("fabric advice", () => {
     expect(matchFabric(fabric({ weight: m(10, "oz") }), needs({ note: "6 oz poplin" }), rules, lists).result).toBe("left_out");
   });
 
-  it("advice the app couldn't read is a possible match that says so", () => {
-    const r = matchFabric(fabric(), needs({ note: "Something drapey" }), rules, lists);
+  it("a blank value is a possible match when something else fits, such as the fiber", () => {
+    const r = matchFabric(fabric({ fabricTypes: [], fibers: ["cotton"] }), needs({ note: "Cotton poplin" }), rules, lists);
     expect(r.result).toBe("possible");
+    expect(reason(r, "fabric_type")).toMatchObject({ status: "blank" });
+    expect(reason(r, "fiber")).toMatchObject({ status: "met" });
+  });
+
+  it("advice the app couldn't read is not enough to tell, and says so", () => {
+    const r = matchFabric(fabric(), needs({ note: "Something drapey" }), rules, lists);
+    expect(r.result).toBe("unclear");
     expect(reason(r, "advice")!.text).toContain("“Something drapey”");
   });
 
-  it("a pattern with no fabric advice is a possible match", () => {
+  it("a pattern with no fabric advice is not enough to tell", () => {
     const r = matchFabric(fabric(), { ...needs(), advice: [] }, rules, lists);
-    expect(r.result).toBe("possible");
+    expect(r.result).toBe("unclear");
     expect(r.advice).toBeNull();
   });
 
@@ -279,9 +286,9 @@ describe("product owner's examples (2026-12-15)", () => {
     expect(reason(r, "fabric_type")!.text).toBe("Fabric type is Poplin. The pattern suggests “Lightweight tweed”.");
   });
 
-  it("a fabric with no type is a possible match for tweed, saying the type is blank", () => {
+  it("a fabric with no type is not enough to tell for tweed, saying the type is blank", () => {
     const r = matchFabric(fabric({ fabricTypes: [] }), needs({ note: "Tweed" }), rules, lists);
-    expect(r.result).toBe("possible");
+    expect(r.result).toBe("unclear");
     expect(reason(r, "fabric_type")!.status).toBe("blank");
   });
 

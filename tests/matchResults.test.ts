@@ -91,7 +91,7 @@ describe("notion results", () => {
     expect(r[0].results.match.map((x) => x.item.title)).toEqual(["Long zipper", "Set-aside zipper"]);
     expect(r[0].results.possible.map((x) => x.item.title)).toEqual(["Zipper with no length"]);
     expect(r[0].results.leftOut.map((x) => x.item.title)).toEqual(["Short zipper"]);
-    expect(r[1].results).toEqual({ match: [], possible: [], leftOut: [] });
+    expect(r[1].results).toEqual({ match: [], possible: [], unclear: [], leftOut: [] });
   });
 });
 
@@ -182,5 +182,26 @@ describe("a pattern not saved yet (MATCH-4)", () => {
     const w = patternWording({}, lists);
     expect(w.advice).toEqual([]);
     expect(w.notions).toEqual([]);
+  });
+});
+
+describe("not enough details to tell (product owner, 2026-12-15)", () => {
+  it("keeps patterns apart when the fabric has nothing that fits, only blanks", () => {
+    const pattern = (title: string, note: string): Candidate => ({
+      id: title,
+      type: "pattern",
+      title,
+      status: "available",
+      thumbnailUrl: null,
+      attributes: { fabric_recommendations: [{ view: null, note }] },
+    });
+    const wool = { fiber: ["wool"], width: { amount: 60, unit: "in", text: "60 in" }, yardage: { amount: 2, unit: "yd", text: "2 yd" } };
+    const r = patternResults(wool, [pattern("Blouse", "Lightweight voile"), pattern("Coat", "Wool gabardine"), pattern("Shirt", "Cotton poplin")], rules, {
+      ...lists,
+      fabric_type: list("Poplin", "Lawn", "Denim", "Voile", "Gabardine"),
+    });
+    expect(r.possible.map((x) => x.item.title)).toEqual(["Coat"]);
+    expect(r.unclear.map((x) => x.item.title)).toEqual(["Blouse"]);
+    expect(r.leftOut.map((x) => x.item.title)).toEqual(["Shirt"]);
   });
 });
