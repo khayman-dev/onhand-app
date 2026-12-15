@@ -5,7 +5,7 @@ import type { ItemType } from "@/core/capture/itemTypes";
 import { itemTitle } from "@/core/items/title";
 import { loadStash } from "@/core/search/loadStash";
 import { chartsFromAttributes } from "@/core/capture/patternRead";
-import { readFabricAdvice, type AdviceLists, type FabricAdvice, type WordList } from "@/modules/projects/rules/advice";
+import { readFabricAdvice, readNotions, type AdviceLists, type FabricAdvice, type NotionNeed, type WordList } from "@/modules/projects/rules/advice";
 import { readMatchRules, type MatchRules } from "@/modules/projects/rules/match";
 import type { Candidate } from "./results";
 
@@ -79,21 +79,39 @@ export type PatternMatchData = {
   lists: AdviceLists;
   advice: FabricAdvice[];
   fabrics: Candidate[];
+  /** The pattern's notions, read from its saved wording (decision 0021). */
+  notions: NotionNeed[];
+  /** Zippers, buttons, interfacing, thread, and other notions in the stash. */
+  notionItems: Candidate[];
 };
 
-/** The pattern's fabric advice, read from its saved wording (decision 0021), and the fabric in the stash to match. */
+/** The item types notions are matched against (MATCH-3). */
+const notionTypes = ["zipper", "buttons", "interfacing", "thread", "other_notion"];
+
+/**
+ * The pattern's fabric advice and notions, read from its saved wording
+ * (decision 0021), and the fabric and notions in the stash to match.
+ */
 export async function loadPatternMatch(
   supabase: SupabaseClient,
   pattern: { collectionTypeId: string; attributes: Record<string, unknown> },
   itemTypes: ItemType[],
   showStatus: (status: string) => string,
 ): Promise<PatternMatchData> {
-  const [rules, lists, fabrics] = await Promise.all([
+  const [rules, lists, candidates] = await Promise.all([
     getMatchRules(supabase, pattern.collectionTypeId),
     getAdviceLists(supabase, pattern.collectionTypeId),
-    loadCandidates(supabase, itemTypes, pattern.collectionTypeId, ["fabric"], showStatus),
+    loadCandidates(supabase, itemTypes, pattern.collectionTypeId, ["fabric", ...notionTypes], showStatus),
   ]);
-  const recommendations = chartsFromAttributes(pattern.attributes)?.charts.fabric_recommendations ?? [];
-  const advice = recommendations.flatMap((r) => readFabricAdvice(r, lists));
-  return { rules, lists, advice, fabrics };
+  const charts = chartsFromAttributes(pattern.attributes)?.charts;
+  const advice = (charts?.fabric_recommendations ?? []).flatMap((r) => readFabricAdvice(r, lists));
+  const notions = (charts?.notions_required ?? []).flatMap(readNotions);
+  return {
+    rules,
+    lists,
+    advice,
+    fabrics: candidates.filter((c) => c.type === "fabric"),
+    notions,
+    notionItems: candidates.filter((c) => c.type !== "fabric"),
+  };
 }

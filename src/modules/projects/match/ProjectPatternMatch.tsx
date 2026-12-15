@@ -3,6 +3,7 @@
 import type { ComponentProps } from "react";
 import { ProjectPatternSizes } from "@/modules/projects/projects/ProjectPatternSizes";
 import { FabricMatches } from "./FabricMatches";
+import { NotionMatches } from "./NotionMatches";
 import type { PatternMatchData } from "./load";
 
 /**
@@ -24,6 +25,7 @@ export function ProjectPatternMatch({
     <ProjectPatternSizes
       {...sizes}
       after={(selection, views) => (
+        <>
         <FabricMatches
           fabrics={match.fabrics}
           advice={match.advice}
@@ -35,6 +37,17 @@ export function ProjectPatternMatch({
           views={views}
           backHref={backHref}
         />
+        <NotionMatches
+          needs={match.notions}
+          items={match.notionItems}
+          yardage={sizes.pattern.yardageChart}
+          sizeOrder={sizes.pattern.sizeOrder}
+          rules={match.rules}
+          selection={selection}
+          views={views}
+          backHref={backHref}
+        />
+        </>
       )}
     />
   );
