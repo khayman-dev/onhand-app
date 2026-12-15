@@ -3,8 +3,10 @@ import type { ItemType } from "@/core/capture/itemTypes";
 import type { Registry } from "@/core/extensions/registry";
 import { itemTitle } from "@/core/items/title";
 import { loadStash } from "@/core/search/loadStash";
+import { searchText } from "@/core/search/search";
 import type { ProjectItemRow } from "./ProjectItems";
-import { getProject, itemStock, listProjectItems, otherActiveProjects, type Project } from "./projects";
+import { getProject, itemStock, listProjectItems, listProjects, otherActiveProjects, type Project } from "./projects";
+import type { SearchableProject } from "./search";
 import { listPeople } from "@/modules/projects/people/people";
 import { listProjectPatterns, type SavedSizes } from "./patterns";
 import type { StockItem } from "./statusChange";
@@ -92,4 +94,49 @@ export function choicesText(
   const sizeText = sizes.length === 0 ? null : `${sizes.length === 1 ? "size" : "sizes"} ${sizes.join(", ")}`;
   if (!person) return sizeText ? sizeText.charAt(0).toUpperCase() + sizeText.slice(1) : "Choose who it's for and the sizes";
   return [`For ${person.name}`, sizeText ?? (choices?.sizes.length ? "no sizes chosen" : "suggested sizes")].join(" · ");
+}
+
+/**
+ * Every project, with what's in it and who its patterns are for, for
+ * searching and filtering (PROJ-10). Stash items are found by their title
+ * and their details, such as fiber and color.
+ */
+export async function loadSearchableProjects(
+  supabase: SupabaseClient,
+  itemTypes: ItemType[],
+  showStatus: (status: string) => string,
+): Promise<SearchableProject[]> {
+  const [projects, items, patterns, people] = await Promise.all([
+    listProjects(supabase),
+    supabase.from("project_items").select("id, project_id, item_id, planned_name"),
+    supabase.from("project_patterns").select("project_item_id, person_id"),
+    listPeople(supabase),
+  ]);
+  if (items.error) throw new Error(`Could not load the projects' items: ${items.error.message}`);
+  if (patterns.error) throw new Error(`Could not load the projects' patterns: ${patterns.error.message}`);
+  const rows = (items.data ?? []) as { id: string; project_id: string; item_id: string | null; planned_name: string | null }[];
+  const stash = rows.some((r) => r.item_id) ? await loadStash(supabase, itemTypes, showStatus) : null;
+  const stashById = new Map((stash?.items ?? []).map((i) => [i.id, i]));
+  const personOf = new Map(((patterns.data ?? []) as { project_item_id: string; person_id: string | null }[]).map((p) => [p.project_item_id, p.person_id]));
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+
+  return projects.map((project) => {
+    const mine = rows.filter((r) => r.project_id === project.id);
+    const itemNames: string[] = [];
+    const texts: string[] = [];
+    const who = new Map<string, string>();
+    for (const r of mine) {
+      if (r.planned_name) itemNames.push(r.planned_name);
+      const item = r.item_id ? stashById.get(r.item_id) : undefined;
+      if (item && stash) {
+        const label = stash.context.typeLabels[item.itemTypeId] ?? "Item";
+        itemNames.push(itemTitle(item, label, stash.context.definitions[item.itemTypeId] ?? [], stash.context.lists));
+        texts.push(searchText(item, stash.context));
+      }
+      const personId = personOf.get(r.id);
+      const name = personId ? nameOf.get(personId) : undefined;
+      if (personId && name) who.set(personId, name);
+    }
+    return { ...project, itemNames, itemText: texts.join(" "), people: [...who].map(([id, name]) => ({ id, name })) };
+  });
 }

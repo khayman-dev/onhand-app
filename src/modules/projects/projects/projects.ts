@@ -28,6 +28,7 @@ export type Project = {
   name: string;
   status: ProjectStatus;
   notes: string | null;
+  createdAt: string;
   updatedAt: string;
 };
 
@@ -56,9 +57,9 @@ export function validateProjectForm(
   return { ok: true, project: { name, status: form.status, notes: notes || null } };
 }
 
-type ProjectRow = { id: string; name: string; status: ProjectStatus; notes: string | null; updated_at: string };
-const projectColumns = "id, name, status, notes, updated_at";
-const toProject = (r: ProjectRow): Project => ({ id: r.id, name: r.name, status: r.status, notes: r.notes, updatedAt: r.updated_at });
+type ProjectRow = { id: string; name: string; status: ProjectStatus; notes: string | null; created_at: string; updated_at: string };
+const projectColumns = "id, name, status, notes, created_at, updated_at";
+const toProject = (r: ProjectRow): Project => ({ id: r.id, name: r.name, status: r.status, notes: r.notes, createdAt: r.created_at, updatedAt: r.updated_at });
 
 /** The account's projects, most recently changed first, with their item counts. */
 export async function listProjects(supabase: SupabaseClient): Promise<ProjectSummary[]> {
