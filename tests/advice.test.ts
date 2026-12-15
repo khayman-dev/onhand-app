@@ -122,3 +122,16 @@ describe("readNotions", () => {
     expect(readNotions({ view: null, note: "Shoulder pads" })[0].kind).toBe("other");
   });
 });
+
+describe("wording the lists don't have (product owner, 2026-12-15)", () => {
+  it("keeps a fabric the lists don't have, such as tweed, and drops filler", () => {
+    expect(readFabricAdvice({ view: null, note: "Lawn, tweed" }, lists).map((a) => [a.text, a.unknownWords])).toEqual([
+      ["Lawn", []],
+      ["tweed", ["tweed"]],
+    ]);
+    expect(readFabricAdvice({ view: null, note: "For best results, use knits with 25% stretch" }, lists).map((a) => a.text)).toEqual([
+      "use knits with 25% stretch",
+    ]);
+    expect(readFabricAdvice({ view: null, note: "Lightweight knits" }, lists)[0].unknownWords).toEqual([]);
+  });
+});

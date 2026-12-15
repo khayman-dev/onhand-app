@@ -61,6 +61,8 @@ export type MatchRules = {
   zipperLength: Tolerance;
   /** The weight labels that compare only with each other, such as light, medium, and heavy. */
   weightLabels: string[];
+  /** The fabric types each construction covers, such as woven: poplin and lawn, to fill in a blank construction. */
+  constructionByFabricType: Record<string, string[]>;
 };
 
 /** Reads the match rule set's JSON. Returns null when a tolerance is missing. */
@@ -78,7 +80,11 @@ export function readMatchRules(json: unknown): MatchRules | null {
   if (!fabricAmount || !fabricWidth || !fabricWeight) return null;
   if (!interfacingAmount || !interfacingWidth || !buttonDiameter || !zipperLength) return null;
   const weightLabels = Array.isArray(r.weight_labels) ? r.weight_labels.filter((l): l is string => typeof l === "string") : [];
-  return { fabricAmount, fabricWidth, fabricWeight, interfacingAmount, interfacingWidth, buttonDiameter, zipperLength, weightLabels };
+  const byType = (typeof r.construction_by_fabric_type === "object" && r.construction_by_fabric_type !== null ? r.construction_by_fabric_type : {}) as Record<string, unknown>;
+  const constructionByFabricType = Object.fromEntries(
+    Object.entries(byType).map(([c, types]) => [c, Array.isArray(types) ? types.filter((t): t is string => typeof t === "string") : []]),
+  );
+  return { fabricAmount, fabricWidth, fabricWeight, interfacingAmount, interfacingWidth, buttonDiameter, zipperLength, weightLabels, constructionByFabricType };
 }
 
 /** What the stash fabric has, from its attributes. Blank values are empty or null. */
@@ -199,11 +205,11 @@ function bestAdvice(fabric: Fabric, advice: FabricAdvice[], rules: MatchRules, l
 
 function checkAdvice(fabric: Fabric, advice: FabricAdvice, rules: MatchRules, lists: AdviceLists): Reason[] {
   const quoted = `“${advice.text}”`;
-  if (!advice.understood) {
+  if (!advice.understood && advice.unknownWords.length === 0) {
     return [{ topic: "advice", status: "unsure", text: `The pattern suggests ${quoted}, which the app couldn't check.` }];
   }
   const reasons: Reason[] = [];
-  const shared = (topic: ReasonTopic, name: string, wanted: string[], have: string[], list: WordList) => {
+  const shared = (topic: ReasonTopic, name: string, wanted: string[], have: string[], list: WordList, because = "") => {
     if (wanted.length === 0) return;
     const say = (vs: string[]) => vs.map((v) => labelOf(v, list)).join(", ");
     if (have.length === 0) {
@@ -213,13 +219,35 @@ function checkAdvice(fabric: Fabric, advice: FabricAdvice, rules: MatchRules, li
     const both = have.filter((v) => wanted.includes(v));
     reasons.push(
       both.length > 0
-        ? { topic, status: "met", text: `${name}: ${say(both)}, as suggested.` }
-        : { topic, status: "conflict", text: `${name} is ${say(have)}. The pattern suggests ${say(wanted)}.` },
+        ? { topic, status: "met", text: `${name}: ${say(both)}${because}, as suggested.` }
+        : { topic, status: "conflict", text: `${name} is ${say(have)}${because}. The pattern suggests ${say(wanted)}.` },
     );
   };
+  // A fabric the lists don't have, such as tweed: a fabric of another type doesn't fit it; one with no type can't be checked.
+  if (advice.unknownWords.length > 0) {
+    const words = advice.unknownWords.join(", ");
+    reasons.push(
+      fabric.fabricTypes.length > 0
+        ? {
+            topic: "fabric_type",
+            status: "conflict",
+            text: `Fabric type is ${fabric.fabricTypes.map((v) => labelOf(v, lists.fabric_type)).join(", ")}. The pattern suggests ${quoted}.`,
+          }
+        : { topic: "fabric_type", status: "blank", text: `Fabric type is blank. The pattern suggests ${quoted} (${words}).` },
+    );
+  }
   shared("fabric_type", "Fabric type", advice.fabricTypes, fabric.fabricTypes, lists.fabric_type);
   shared("fiber", "Fiber", advice.fibers, fabric.fibers, lists.fiber);
-  shared("construction", "Construction", advice.constructions, fabric.constructions, lists.fabric_construction);
+  // A blank construction can be told from the fabric type, such as poplin being a woven (match rules).
+  const implied = fabric.constructions.length > 0 ? [] : impliedConstructions(fabric.fabricTypes, rules);
+  shared(
+    "construction",
+    "Construction",
+    advice.constructions,
+    fabric.constructions.length > 0 ? fabric.constructions : implied.map((i) => i.construction),
+    lists.fabric_construction,
+    implied.length > 0 ? `, since ${implied.map((i) => labelOf(i.fabricType, lists.fabric_type).toLowerCase()).join(" and ")} ${implied.length === 1 ? "is" : "are"}` : "",
+  );
 
   if (advice.stretchPercent !== null) {
     const want = `${advice.stretchPercent}%`;
@@ -259,6 +287,14 @@ function checkWeight(have: Weight | null, want: Weight, rules: MatchRules, list:
     return { topic: "weight", status: "conflict", text: `Weight is ${say(have)}, ${word} than the ${say(want)} suggested.` };
   }
   return { topic: "weight", status: "unsure", text: `Weight is ${say(have)}. The pattern suggests ${say(want)}.` };
+}
+
+/** The construction each fabric type implies, from the rule set, such as woven for poplin. */
+function impliedConstructions(fabricTypes: string[], rules: MatchRules): { fabricType: string; construction: string }[] {
+  return fabricTypes.flatMap((t) => {
+    const construction = Object.keys(rules.constructionByFabricType).find((c) => rules.constructionByFabricType[c].includes(t));
+    return construction ? [{ fabricType: t, construction }] : [];
+  });
 }
 
 function labelOf(value: string, list: WordList): string {

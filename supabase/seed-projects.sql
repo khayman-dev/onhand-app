@@ -50,6 +50,10 @@ cross join (values
     "weight_labels": ["light", "medium", "heavy"],
     "weight_label_vs_measured": "possible_match",
     "informational_only": ["color", "print"],
+    "construction_by_fabric_type": {
+      "woven": ["quilting", "muslin", "lawn", "voile", "poplin", "gauze", "double_gauze", "chambray", "denim", "twill", "canvas", "flannel", "chiffon", "satin", "corduroy"],
+      "knit": ["jersey", "ribbed", "french_terry", "interlock", "fleece"]
+    },
     "tolerances": {
       "fabric_amount": {"rule": "at_least_required"},
       "interfacing_amount": {"rule": "at_least_required"},
