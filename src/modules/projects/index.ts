@@ -30,10 +30,17 @@ export const projectsAddon: Addon = {
       collectionTypeIds,
       href: (itemId) => `/items/${itemId}/sizes`,
     });
+    // The fabric in the stash for a pattern (M5, MATCH-1).
+    points.addItemAction({
+      key: "match",
+      label: "Match with my stash",
+      itemTypes: ["pattern"],
+      collectionTypeIds,
+      href: (itemId) => `/items/${itemId}/match`,
+    });
     // The projects an item is in, on its page (PROJ-4).
     points.addItemDetailPanel({ key: "projects", label: "In projects", component: ItemProjects, order: 10 });
     // Consumable items set aside for a project in progress or on hold (INV-6).
     points.addStatus({ value: "allocated", label: "Allocated" });
-    // M5 adds the match actions.
   },
 };

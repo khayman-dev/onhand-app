@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Chip } from "@/components/Chip";
 import type { YardageEntry } from "@/core/ai/readPatternSleeve";
 import { widthLabel } from "@/core/attributes/chartGrid";
@@ -25,6 +25,7 @@ export function Yardage({
   selection,
   initialViews,
   onViewsChange,
+  after,
 }: {
   chart: YardageEntry[];
   views: PatternView[];
@@ -34,6 +35,8 @@ export function Yardage({
   initialViews?: string[];
   /** In a project, saves the views chosen. */
   onViewsChange?: (views: string[]) => void;
+  /** Shown below, given the views chosen, such as the fabric in the stash for them. */
+  after?: (views: string[]) => ReactNode;
 }) {
   // No view chosen shows every view.
   const [chosen, setChosen] = useState<string[]>(() => (initialViews ?? []).filter((l) => views.some((v) => v.label === l)));
@@ -46,6 +49,7 @@ export function Yardage({
   };
 
   return (
+    <>
     <section className="flex flex-col gap-3 border-t border-line-soft pt-4">
       <h2 className="text-label text-muted">Yardage</h2>
       {chart.length === 0 ? (
@@ -130,6 +134,8 @@ export function Yardage({
         </>
       )}
     </section>
+    {after?.(chosen)}
+    </>
   );
 }
 

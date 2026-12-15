@@ -35,6 +35,12 @@ type Props = {
   /** Shown under the person, such as a project's copy of their measurements. */
   afterPerson?: ReactNode;
   /**
+   * Shown at the end, given the sizes and views chosen, such as the fabric in
+   * the stash for them (MATCH-8). The selection is null before sizes can be
+   * chosen, such as when no person is chosen yet.
+   */
+  after?: (selection: Selection | null, views: string[]) => ReactNode;
+  /**
    * In a project, the screen above keeps the choices (PROJ-12, PROJ-13):
    * the person, and the sizes and views saved before. Without these, nothing
    * is saved.
@@ -89,6 +95,7 @@ export function SizeSuggestions(props: Props) {
       selection={selection}
       initialViews={saving?.views}
       onViewsChange={saving?.onViewsChange}
+      after={props.after ? (views) => props.after?.(selection, views) : undefined}
     />
   );
 
@@ -276,6 +283,8 @@ export function SizeSuggestions(props: Props) {
           />
         </>
       )}
+
+      {!(person && suggestion?.result === "suggested") && props.after?.(null, [])}
     </div>
   );
 }
@@ -385,7 +394,7 @@ function SizePicker({
       }),
     ),
   );
-  if (groups.every((g) => g.sizes.length === 0)) return null;
+  if (groups.every((g) => g.sizes.length === 0)) return <>{after(groups, selected)}</>;
   const toggle = (key: string, size: string) => {
     const now = selected[key] ?? [];
     const next = { ...selected, [key]: now.includes(size) ? now.filter((x) => x !== size) : [...now, size] };
