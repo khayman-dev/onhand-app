@@ -1,5 +1,6 @@
-import type { AdviceLists } from "@/modules/projects/rules/advice";
-import { fabricFrom, matchFabric, type FabricMatch, type MatchRules, type PatternNeeds } from "@/modules/projects/rules/match";
+import type { AdviceLists, NotionNeed } from "@/modules/projects/rules/advice";
+import { fabricFrom, matchFabric, type FabricMatch, type MatchResult, type MatchRules, type PatternNeeds, type Reason } from "@/modules/projects/rules/match";
+import { matchNotions } from "@/modules/projects/rules/notions";
 
 /** A stash item that might match: what's shown for it, and its attributes to match on. */
 export type Candidate = {
@@ -41,4 +42,30 @@ export function fabricResults(
     group.push({ item, match });
   }
   return grouped;
+}
+
+export type NotionRow = { item: Candidate; match: { result: MatchResult; reasons: Reason[] } };
+
+/**
+ * Each of the pattern's notions, for the views chosen, with the stash
+ * notions of its kind grouped (MATCH-3, MATCH-5 to MATCH-7). Interfacing
+ * with no amount on the notions line uses the yardage chart for the sizes chosen.
+ */
+export function notionResults(
+  needs: readonly NotionNeed[],
+  candidates: readonly Candidate[],
+  chart: Pick<PatternNeeds, "yardage" | "sizeOrder" | "selection" | "views">,
+  rules: MatchRules,
+): { need: NotionNeed; results: Grouped<NotionRow> }[] {
+  const usable = candidates.filter((c) => c.type !== "fabric" && matchable(c.status));
+  const byId = new Map(usable.map((c) => [c.id, c]));
+  const items = usable.map((c) => ({ id: c.id, type: c.type, name: c.title, attributes: c.attributes }));
+  return matchNotions(needs, items, chart, rules).map(({ need, matches }) => {
+    const results: Grouped<NotionRow> = { match: [], possible: [], leftOut: [] };
+    for (const m of matches) {
+      const row = { item: byId.get(m.item.id)!, match: { result: m.result, reasons: m.reasons } };
+      (m.result === "match" ? results.match : m.result === "possible" ? results.possible : results.leftOut).push(row);
+    }
+    return { need, results };
+  });
 }

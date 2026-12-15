@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { YardageEntry } from "@/core/ai/readPatternSleeve";
-import { readFabricAdvice, type AdviceLists } from "@/modules/projects/rules/advice";
+import { readFabricAdvice, readNotions, type AdviceLists } from "@/modules/projects/rules/advice";
 import { readMatchRules } from "@/modules/projects/rules/match";
-import { fabricResults, matchable, type Candidate } from "@/modules/projects/match/results";
+import { fabricResults, matchable, notionResults, type Candidate } from "@/modules/projects/match/results";
 
 // Grouping stash fabric for a pattern as Match, Possible match, and left out (MATCH-1, MATCH-5 to MATCH-7).
 // Sample data only (OSS-3).
@@ -60,5 +60,36 @@ describe("fabric results", () => {
 
   it("only available and allocated items can match (MATCH-6, MATCH-7)", () => {
     expect(["available", "allocated", "wishlist", "used", "removed"].filter(matchable)).toEqual(["available", "allocated"]);
+  });
+});
+
+describe("notion results", () => {
+  const notion = (title: string, type: string, status: string, attributes: Record<string, unknown>): Candidate => ({
+    id: title,
+    type,
+    title,
+    status,
+    thumbnailUrl: null,
+    attributes,
+  });
+  const chart = { yardage, sizeOrder: ["12"], selection: null, views: [] };
+
+  it("lists each notion with the stash notions of its kind, grouped, and skips wishlist, used, and removed (MATCH-3)", () => {
+    const needs = [...readNotions({ view: null, note: "22 in zipper, six 1 cm buttons" }), ...readNotions({ view: "B", note: "elastic" })];
+    const candidates = [
+      notion("Long zipper", "zipper", "available", { length: { amount: 24, unit: "in", text: "24 in" } }),
+      notion("Set-aside zipper", "zipper", "allocated", { length: { amount: 22, unit: "in", text: "22 in" } }),
+      notion("Short zipper", "zipper", "available", { length: { amount: 7, unit: "in", text: "7 in" } }),
+      notion("Zipper with no length", "zipper", "available", {}),
+      notion("Wished-for zipper", "zipper", "wishlist", { length: { amount: 22, unit: "in", text: "22 in" } }),
+      notion("Used buttons", "buttons", "used", { diameter: { amount: 10, unit: "mm", text: "10 mm" }, quantity: 6 }),
+      fabric("Poplin", "available", { fabric_type: "poplin" }),
+    ];
+    const r = notionResults(needs, candidates, { ...chart, views: ["A"] }, rules);
+    expect(r.map((x) => x.need.text)).toEqual(["22 in zipper", "six 1 cm buttons"]);
+    expect(r[0].results.match.map((x) => x.item.title)).toEqual(["Long zipper", "Set-aside zipper"]);
+    expect(r[0].results.possible.map((x) => x.item.title)).toEqual(["Zipper with no length"]);
+    expect(r[0].results.leftOut.map((x) => x.item.title)).toEqual(["Short zipper"]);
+    expect(r[1].results).toEqual({ match: [], possible: [], leftOut: [] });
   });
 });

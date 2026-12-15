@@ -4,6 +4,7 @@ import type { PersonMeasurement, SizeRules } from "@/modules/projects/rules/size
 import type { PatternSizeProps } from "@/modules/projects/sizes/patternProps";
 import { SizeSuggestions, type SizePerson } from "@/modules/projects/sizes/SizeSuggestions";
 import { FabricMatches } from "./FabricMatches";
+import { NotionMatches } from "./NotionMatches";
 import type { PatternMatchData } from "./load";
 
 /**
@@ -28,6 +29,7 @@ export function PatternStashMatch({
   backHref: string;
 }) {
   const fabric = (selection: Parameters<typeof FabricMatches>[0]["selection"], views: string[]) => (
+    <>
     <FabricMatches
       fabrics={match.fabrics}
       advice={match.advice}
@@ -39,6 +41,17 @@ export function PatternStashMatch({
       views={views}
       backHref={backHref}
     />
+    <NotionMatches
+      needs={match.notions}
+      items={match.notionItems}
+      yardage={pattern.yardageChart}
+      sizeOrder={pattern.sizeOrder}
+      rules={match.rules}
+      selection={selection}
+      views={views}
+      backHref={backHref}
+    />
+    </>
   );
   if (!sizeRules) return fabric(null, []);
   return <SizeSuggestions {...pattern} rules={sizeRules} people={people} measurements={measurements} after={fabric} />;
