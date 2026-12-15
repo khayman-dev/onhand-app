@@ -8,8 +8,8 @@ import type { PatternView } from "@/core/attributes/patternViews";
 import type { SelectedSizes, Selection } from "@/modules/projects/rules/yardage";
 import { suggestSizes, type PersonMeasurement, type SizeRules } from "@/modules/projects/rules/size";
 import { sameGroup, type SavedSizes } from "@/modules/projects/projects/patterns";
-import { garmentGroups, groupSuggested, viewGarments } from "./garments";
-import { Yardage } from "./Yardage";
+import { garmentGroups, garmentsForViews, groupSuggested, viewGarments } from "./garments";
+import { ViewPicker, Yardage } from "./Yardage";
 import { chartSlice, comparedText, fittingText, listText, noteText, type ChartSlice } from "./explain";
 
 export type SizePerson = { id: string; name: string };
@@ -69,21 +69,34 @@ export function SizeSuggestions(props: Props) {
   const setPersonId = saving ? saving.onPersonChange : setOwnPersonId;
   const person = people.find((p) => p.id === personId) ?? null;
 
+  // The views being made come first: they decide which garments need a size, the yardage, and the fabric.
+  const [views, setViews] = useState<string[]>(() => (saving?.views ?? []).filter((l) => props.views.some((v) => v.label === l)));
+  const toggleView = (label: string) => {
+    const next = views.includes(label) ? views.filter((x) => x !== label) : [...views, label];
+    setViews(next);
+    saving?.onViewsChange(next);
+  };
+  const garmentTypes = useMemo(
+    () => garmentsForViews(props.garmentTypes, props.views, views, props.garmentLabels),
+    [props.garmentTypes, props.views, views, props.garmentLabels],
+  );
+  const viewPicker = <ViewPicker views={props.views} chosen={views} onToggle={toggleView} />;
+
   const label = (type: string) => props.types.find((t) => t.value === type)?.label ?? type;
   const knownTypes = useMemo(() => props.types.map((t) => t.value), [props.types]);
 
   const suggestion = useMemo(
     () =>
       person
-        ? suggestSizes({ chart, garmentTypes: props.garmentTypes, person: measurements[person.id] ?? [], knownTypes, rules })
+        ? suggestSizes({ chart, garmentTypes, person: measurements[person.id] ?? [], knownTypes, rules })
         : null,
-    [person, chart, props.garmentTypes, measurements, knownTypes, rules],
+    [person, chart, garmentTypes, measurements, knownTypes, rules],
   );
 
   const garmentLabel = (g: string) => props.garmentLabels.find((t) => t.value === g)?.label ?? g;
   // On a pattern with more than one garment, such as a wardrobe, each reason names its garments.
   const forGarments = (type: string) =>
-    props.garmentTypes.length > 1 && suggestion?.result === "suggested"
+    garmentTypes.length > 1 && suggestion?.result === "suggested"
       ? (suggestion.pickedFor[type] ?? []).map(garmentLabel)
       : [];
 
@@ -93,16 +106,15 @@ export function SizeSuggestions(props: Props) {
       views={props.views}
       sizeOrder={props.sizeOrder}
       selection={selection}
-      initialViews={saving?.views}
-      onViewsChange={saving?.onViewsChange}
-      after={props.after ? (views) => props.after?.(selection, views) : undefined}
+      chosen={views}
+      after={props.after ? (chosen) => props.after?.(selection, chosen) : undefined}
     />
   );
 
   // On a pattern with garments sized differently, such as a jacket by bust and
   // pants by hip, each garment gets its own sizes, and each view's yardage
   // follows the garment its name matches.
-  const groups = suggestion?.result === "suggested" && props.garmentTypes.length > 1 ? garmentGroups(props.garmentTypes, suggestion.pickedFor) : [];
+  const groups = suggestion?.result === "suggested" && garmentTypes.length > 1 ? garmentGroups(garmentTypes, suggestion.pickedFor) : [];
   const byGarment = groups.length > 1;
   const pickerGroups: Group[] =
     suggestion?.result === "suggested"
@@ -143,6 +155,7 @@ export function SizeSuggestions(props: Props) {
   if (chart.length === 0) {
     return (
       <div className="flex flex-col gap-4">
+        {viewPicker}
         <p>This pattern has no body measurement chart, so the app can&rsquo;t suggest a size. Choose one yourself.</p>
         <SizePicker
           key="none"
@@ -157,6 +170,7 @@ export function SizeSuggestions(props: Props) {
 
   return (
     <div className="flex flex-col gap-5">
+      {viewPicker}
       {people.length === 0 ? (
         <p>
           Add the person you&rsquo;re sewing for, with their measurements, to see a suggested size.{" "}
@@ -275,7 +289,8 @@ export function SizeSuggestions(props: Props) {
           )}
 
           <SizePicker
-            key={person.id}
+            // Other views can mean other garments to size, so the picker starts again from their suggestions.
+            key={`${person.id}|${garmentTypes.join(",")}`}
             groups={pickerGroups}
             after={(picked, chosen) => yardage(selectionOf(picked, chosen))}
             saved={saving?.sizes}
@@ -284,7 +299,7 @@ export function SizeSuggestions(props: Props) {
         </>
       )}
 
-      {!(person && suggestion?.result === "suggested") && props.after?.(null, [])}
+      {!(person && suggestion?.result === "suggested") && props.after?.(null, views)}
     </div>
   );
 }
