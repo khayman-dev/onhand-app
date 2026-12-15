@@ -227,7 +227,7 @@ describe("fabric amount", () => {
     expect(covers.result).toBe("match");
     const part = matchFabric(fabric({ yardage: m(3, "yd") }), needs({ yardage: chart, selection: null }), rules, lists);
     expect(part.result).toBe("possible");
-    expect(reason(part, "amount")!.text).toContain("is enough for view A, size 6");
+    expect(reason(part, "amount")!.text).toBe("Amount: 3 yd is enough for view A, sizes 6 to 14, not for view A, sizes 16 to 30.");
     const blank = matchFabric(fabric({ yardage: null }), needs({ yardage: chart, selection: null }), rules, lists);
     expect(reason(blank, "amount")!.text).toBe("Amount is blank. The pattern needs 2 yd to 5 yd.");
   });

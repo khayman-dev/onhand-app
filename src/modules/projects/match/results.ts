@@ -1,4 +1,6 @@
-import type { AdviceLists, NotionNeed } from "@/modules/projects/rules/advice";
+import { sizeOrder } from "@/core/attributes/chartGrid";
+import { chartsFromAttributes } from "@/core/capture/patternRead";
+import { readFabricAdvice, type AdviceLists, type NotionNeed } from "@/modules/projects/rules/advice";
 import { fabricFrom, matchFabric, type FabricMatch, type MatchResult, type MatchRules, type PatternNeeds, type Reason } from "@/modules/projects/rules/match";
 import { matchNotions } from "@/modules/projects/rules/notions";
 
@@ -22,7 +24,15 @@ export function matchable(status: string): boolean {
   return status === "available" || status === "allocated";
 }
 
-export type FabricRow = { item: Candidate; match: FabricMatch };
+/** A fabric and a pattern's result, with the suggestion it fits best, such as "Suggested for view B: “lawn”". */
+export type FabricRow = { item: Candidate; match: FabricMatch; note: string | null };
+
+/** The pattern suggestion a fabric was checked against, in words. */
+export function adviceNote(match: FabricMatch): string | null {
+  const a = match.advice;
+  if (!a) return null;
+  return `Suggested${a.view ? ` for view ${a.view}` : ""}: “${a.text}”`;
+}
 
 /** Results grouped as Match and Possible match, plus those left out, each in stash order (MATCH-5). */
 export type Grouped<T> = { match: T[]; possible: T[]; leftOut: T[] };
@@ -39,7 +49,7 @@ export function fabricResults(
     if (item.type !== "fabric" || !matchable(item.status)) continue;
     const match = matchFabric(fabricFrom(item.attributes), needs, rules, lists);
     const group = match.result === "match" ? grouped.match : match.result === "possible" ? grouped.possible : grouped.leftOut;
-    group.push({ item, match });
+    group.push({ item, match, note: adviceNote(match) });
   }
   return grouped;
 }
@@ -68,4 +78,37 @@ export function notionResults(
     }
     return { need, results };
   });
+}
+
+/** Patterns for a fabric, grouped, plus those with no fabric advice to check against. */
+export type PatternGroups = Grouped<FabricRow> & { noAdvice: Candidate[] };
+
+/**
+ * The stash patterns a fabric fits (MATCH-2): each pattern's fabric advice
+ * and yardage, for every view and every size on its chart, since no sizes
+ * or views are chosen yet. Patterns with no fabric advice saved are kept
+ * apart, since they recommend nothing to match.
+ */
+export function patternResults(
+  fabric: Record<string, unknown>,
+  patterns: readonly Candidate[],
+  rules: MatchRules,
+  lists: AdviceLists,
+): PatternGroups {
+  const grouped: PatternGroups = { match: [], possible: [], leftOut: [], noAdvice: [] };
+  const have = fabricFrom(fabric);
+  for (const item of patterns) {
+    if (item.type !== "pattern" || !matchable(item.status)) continue;
+    const charts = chartsFromAttributes(item.attributes)?.charts;
+    const advice = (charts?.fabric_recommendations ?? []).flatMap((r) => readFabricAdvice(r, lists));
+    if (advice.length === 0) {
+      grouped.noAdvice.push(item);
+      continue;
+    }
+    const yardage = charts?.yardage_chart ?? [];
+    const order = sizeOrder(charts?.body_measurement_chart ?? [], yardage);
+    const match = matchFabric(have, { advice, yardage, sizeOrder: order, selection: null, views: [] }, rules, lists);
+    (match.result === "match" ? grouped.match : match.result === "possible" ? grouped.possible : grouped.leftOut).push({ item, match, note: adviceNote(match) });
+  }
+  return grouped;
 }

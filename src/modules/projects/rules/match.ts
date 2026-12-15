@@ -418,8 +418,9 @@ export function compareNeeds(have: Amount | null, list: Need[], tolerance: Toler
     return { topic: "amount", status: "met", text: `Amount: ${sayHave}, enough for the ${need.text}${sizes} needed.` };
   }
   if (met.length > 0) {
-    const covered = met.map((x) => needLabel(x.need)).join("; ");
-    const notCovered = checked.filter((x) => x.c.result !== "meets").map((x) => needLabel(x.need)).join("; ");
+    const all = checked.map((x) => x.need);
+    const covered = needsLabel(met.map((x) => x.need), all);
+    const notCovered = needsLabel(checked.filter((x) => x.c.result !== "meets").map((x) => x.need), all);
     return { topic: "amount", status: "short", text: `Amount: ${sayHave} is enough for ${covered}, not for ${notCovered}.` };
   }
   const least = checked.reduce((a, b) => (shortBy(b.c) < shortBy(a.c) ? b : a));
@@ -431,6 +432,36 @@ export function compareNeeds(have: Amount | null, list: Need[], tolerance: Toler
 function shortBy(c: Comparison): number {
   if (c.result !== "short" || !c.by.unit) return Infinity;
   return convert(c.by.amount, c.by.unit, "mm") ?? Infinity;
+}
+
+/**
+ * Needs in few words: by view and nap, with runs of sizes next to each
+ * other on the chart as a range, such as "view A, sizes 6 to 14".
+ */
+function needsLabel(needs: Need[], all: Need[]): string {
+  const key = (n: Need) => `${n.view ?? ""}|${n.nap ?? ""}`;
+  const keys = [...new Set(needs.map(key))];
+  return keys
+    .map((k) => {
+      const these = needs.filter((n) => key(n) === k);
+      const inGroup = all.filter((n) => key(n) === k);
+      if (these.some((n) => n.sizes.length === 0)) return these.map(needLabel).join("; ");
+      const runs: Need[][] = [];
+      for (const n of these) {
+        const last = runs.at(-1);
+        if (last && inGroup.indexOf(n) === inGroup.indexOf(last[last.length - 1]) + 1) last.push(n);
+        else runs.push([n]);
+      }
+      const sizes = runs.map((run) => {
+        const first = run[0].sizes[0];
+        const end = run[run.length - 1].sizes.at(-1)!;
+        return run.length > 2 || (run.length === 2 && run[0].sizes.length + run[1].sizes.length > 2) ? `${first} to ${end}` : run.flatMap((n) => n.sizes).join(", ");
+      });
+      const count = these.flatMap((n) => n.sizes).length;
+      const parts = [these[0].view ? `view ${these[0].view}` : null, `${count === 1 ? "size" : "sizes"} ${sizes.join(", ")}`, these[0].nap];
+      return parts.filter(Boolean).join(", ");
+    })
+    .join("; ");
 }
 
 function needLabel(n: Need): string {

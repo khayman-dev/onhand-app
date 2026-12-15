@@ -85,13 +85,15 @@ describe("app shell", () => {
     expect(buildRegistry(new Set(), prepared).itemDetailPanels()).toEqual([]);
   });
 
-  it("offers sizes for a person and matching on sewing patterns only when the add-on is on (SIZE-1, MATCH-1, MOD-2)", () => {
+  it("offers sizes for a person and matching on sewing patterns and fabric only when the add-on is on (SIZE-1, MATCH-1, MATCH-2, MOD-2)", () => {
     expect(on().itemActions("pattern", sewing).map((a) => [a.label, a.href("p1")])).toEqual([
       ["Sizes for a person", "/items/p1/sizes"],
       ["Match with my stash", "/items/p1/match"],
     ]);
-    expect(on().itemActions("fabric", sewing)).toEqual([]);
+    expect(on().itemActions("fabric", sewing).map((a) => [a.label, a.href("f1")])).toEqual([["Patterns for this fabric", "/items/f1/patterns"]]);
+    expect(on().itemActions("zipper", sewing)).toEqual([]);
     expect(buildRegistry(new Set(), prepared).itemActions("pattern", sewing)).toEqual([]);
+    expect(buildRegistry(new Set(), prepared).itemActions("fabric", sewing)).toEqual([]);
   });
 
   it("offers the add-on only for collection types with matching and size rules (MOD-3)", () => {
@@ -128,6 +130,7 @@ describe("add-on screens can't be reached with the add-on off (MOD-2)", () => {
     "src/app/people/[id]/measurements/[recordId]/page.tsx",
     "src/app/items/[id]/sizes/page.tsx",
     "src/app/items/[id]/match/page.tsx",
+    "src/app/items/[id]/patterns/page.tsx",
     "src/app/projects/page.tsx",
     "src/app/projects/new/page.tsx",
     "src/app/projects/[id]/page.tsx",
@@ -146,7 +149,7 @@ describe("add-on screens can't be reached with the add-on off (MOD-2)", () => {
       ...readdirSync("src/app/projects", { recursive: true, encoding: "utf8" })
         .filter((f) => f.endsWith("page.tsx"))
         .map((f) => `src/app/projects/${f}`),
-      ...["src/app/items/[id]/sizes/page.tsx", "src/app/items/[id]/match/page.tsx"].filter((f) => existsSync(f)),
+      ...["src/app/items/[id]/sizes/page.tsx", "src/app/items/[id]/match/page.tsx", "src/app/items/[id]/patterns/page.tsx"].filter((f) => existsSync(f)),
     ];
     expect(found.sort()).toEqual([...screens].sort());
   });

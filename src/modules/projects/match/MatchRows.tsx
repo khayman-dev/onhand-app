@@ -11,7 +11,7 @@ export function LeftOut({
   what,
   backHref,
 }: {
-  rows: { item: Candidate; match: { reasons: Reason[] } }[];
+  rows: { item: Candidate; match: { reasons: Reason[] }; note?: string | null }[];
   what: [string, string];
   backHref: string;
 }) {
@@ -38,7 +38,7 @@ export function MatchGroup({
   title: string | null;
   /** A smaller title, for groups under a heading of their own, such as one notion. */
   small?: boolean;
-  rows: { item: Candidate; match: { reasons: Reason[] } }[];
+  rows: { item: Candidate; match: { reasons: Reason[] }; note?: string | null }[];
   backHref: string;
 }) {
   if (rows.length === 0) return null;
@@ -53,7 +53,7 @@ export function MatchGroup({
           </h3>
         ))}
       <ul className="flex flex-col">
-        {rows.map(({ item, match }) => (
+        {rows.map(({ item, match, note }) => (
           <li key={item.id} className="border-t border-line-soft py-2">
             <Link href={`/items/${item.id}?from=${encodeURIComponent(backHref)}`} className="flex gap-3">
               <span className="w-12 shrink-0">
@@ -64,6 +64,7 @@ export function MatchGroup({
                   {item.title}
                   {item.status === "allocated" && <span className="text-small text-muted"> · Allocated</span>}
                 </span>
+                {note && <span className="block text-small text-muted">{note}</span>}
                 <ReasonList reasons={match.reasons} />
               </span>
             </Link>
