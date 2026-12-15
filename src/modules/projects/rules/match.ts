@@ -22,7 +22,22 @@ import { viewLabels, yardageFor, type Selection } from "./yardage";
 export type MatchResult = "match" | "possible" | "left_out";
 
 /** What a reason is about. */
-export type ReasonTopic = "advice" | "fabric_type" | "fiber" | "construction" | "stretch" | "weight" | "width" | "amount";
+export type ReasonTopic =
+  | "advice"
+  | "fabric_type"
+  | "fiber"
+  | "construction"
+  | "stretch"
+  | "weight"
+  | "width"
+  | "amount"
+  | "notion"
+  | "zipper_type"
+  | "application"
+  | "length"
+  | "diameter"
+  | "quantity"
+  | "size";
 
 /**
  * One reason for a result: met, blank (nothing entered), short (not enough),
@@ -40,11 +55,15 @@ export type MatchRules = {
   fabricAmount: Tolerance;
   fabricWidth: Tolerance;
   fabricWeight: Tolerance;
+  interfacingAmount: Tolerance;
+  interfacingWidth: Tolerance;
+  buttonDiameter: Tolerance;
+  zipperLength: Tolerance;
   /** The weight labels that compare only with each other, such as light, medium, and heavy. */
   weightLabels: string[];
 };
 
-/** Reads the match rule set's JSON. Returns null when a fabric tolerance is missing. */
+/** Reads the match rule set's JSON. Returns null when a tolerance is missing. */
 export function readMatchRules(json: unknown): MatchRules | null {
   if (typeof json !== "object" || json === null) return null;
   const r = json as Record<string, unknown>;
@@ -52,9 +71,14 @@ export function readMatchRules(json: unknown): MatchRules | null {
   const fabricAmount = readTolerance(t.fabric_amount);
   const fabricWidth = readTolerance(t.fabric_width);
   const fabricWeight = readTolerance(t.fabric_weight);
+  const interfacingAmount = readTolerance(t.interfacing_amount);
+  const interfacingWidth = readTolerance(t.interfacing_width);
+  const buttonDiameter = readTolerance(t.button_diameter);
+  const zipperLength = readTolerance(t.zipper_length);
   if (!fabricAmount || !fabricWidth || !fabricWeight) return null;
+  if (!interfacingAmount || !interfacingWidth || !buttonDiameter || !zipperLength) return null;
   const weightLabels = Array.isArray(r.weight_labels) ? r.weight_labels.filter((l): l is string => typeof l === "string") : [];
-  return { fabricAmount, fabricWidth, fabricWeight, weightLabels };
+  return { fabricAmount, fabricWidth, fabricWeight, interfacingAmount, interfacingWidth, buttonDiameter, zipperLength, weightLabels };
 }
 
 /** What the stash fabric has, from its attributes. Blank values are empty or null. */
@@ -86,7 +110,8 @@ function values(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v !== "") : [];
 }
 
-function amountFrom(value: unknown): Amount | null {
+/** Reads a saved measurement, `{amount, unit, text}`. A unit the app doesn't know reads as no unit. */
+export function amountFrom(value: unknown): Amount | null {
   if (typeof value !== "object" || value === null) return null;
   const v = value as Record<string, unknown>;
   if (typeof v.amount !== "number" || !Number.isFinite(v.amount)) return null;
@@ -130,7 +155,7 @@ export type FabricMatch = {
 export function matchFabric(fabric: Fabric, needs: PatternNeeds, rules: MatchRules, lists: AdviceLists): FabricMatch {
   const fit = bestAdvice(fabric, adviceFor(needs.advice, needs.views), rules, lists);
   if (fit.result === "left_out") return fit;
-  const amount = checkAmount(fabric, needs, rules);
+  const amount = checkYardage(fabric, needs, { amount: rules.fabricAmount, width: rules.fabricWidth }, "fabric");
   const reasons = [...fit.reasons, ...amount];
   return { result: worst([fit.result, ...amount.map(resultOf)]), advice: fit.advice, reasons };
 }
@@ -143,11 +168,11 @@ function adviceFor(advice: FabricAdvice[], views: readonly string[]): FabricAdvi
 
 const rank: Record<MatchResult, number> = { match: 0, possible: 1, left_out: 2 };
 
-function worst(results: MatchResult[]): MatchResult {
+export function worst(results: MatchResult[]): MatchResult {
   return results.reduce((a, b) => (rank[b] > rank[a] ? b : a), "match");
 }
 
-function resultOf(reason: Reason): MatchResult {
+export function resultOf(reason: Reason): MatchResult {
   if (reason.status === "met") return "match";
   return reason.status === "conflict" ? "left_out" : "possible";
 }
@@ -242,19 +267,26 @@ function labelOf(value: string, list: WordList): string {
 
 // Rows for other materials, such as lining or interfacing, aren't the fabric being matched.
 const otherMaterial = /lining|interfacing|interlining|underlining|contrast|trim|facing|binding|ribbing|fusible|elastic|tape|pocketing/i;
+const interfacingMaterial = /interfacing|fusible/i;
 
 /** One amount the pattern needs, with the sizes and view it's for. */
-type Need = { amount: Amount; view: string | null; nap: string | null; sizes: string[] };
+export type Need = { amount: Amount; view: string | null; nap: string | null; sizes: string[] };
 
 /**
- * Whether the fabric has enough: uses the main fabric rows for the fabric's
- * width, the largest amount across the selected sizes, and, with no size
- * selected, the range across the chart (match rules).
+ * Whether the fabric or interfacing has enough: uses the chart's rows for it
+ * at its width, the largest amount across the selected sizes, and, with no
+ * size selected, the range across the chart (match rules).
  */
-function checkAmount(fabric: Fabric, needs: PatternNeeds, rules: MatchRules): Reason[] {
-  const main = needs.yardage.filter((e) => !otherMaterial.test(e.material));
+export function checkYardage(
+  fabric: { yardage: Amount | null; width: Amount | null },
+  needs: Pick<PatternNeeds, "yardage" | "sizeOrder" | "selection" | "views">,
+  tolerances: { amount: Tolerance; width: Tolerance },
+  material: "fabric" | "interfacing",
+): Reason[] {
+  const main = needs.yardage.filter((e) => (material === "fabric" ? !otherMaterial.test(e.material) : interfacingMaterial.test(e.material)));
   if (main.length === 0) {
-    return [{ topic: "amount", status: "unsure", text: "The pattern has no yardage for the main fabric, so the amount couldn't be checked." }];
+    const what = material === "fabric" ? "the main fabric" : "interfacing";
+    return [{ topic: "amount", status: "unsure", text: `The pattern has no yardage for ${what}, so the amount couldn't be checked.` }];
   }
 
   const reasons: Reason[] = [];
@@ -265,7 +297,7 @@ function checkAmount(fabric: Fabric, needs: PatternNeeds, rules: MatchRules): Re
       const listed = widths.map((w) => w.text).join(", ");
       return [{ topic: "width", status: "blank", text: `Width is blank, so the amount is unknown. The pattern lists ${listed}.` }];
     }
-    const width = closestWidth(fabric.width, widths, rules.fabricWidth);
+    const width = closestWidth(fabric.width, widths, tolerances.width);
     const have = fabric.width.text ?? sayAmount(fabric.width);
     if (!width) {
       const listed = widths.map((w) => w.text).join(", ");
@@ -281,7 +313,7 @@ function checkAmount(fabric: Fabric, needs: PatternNeeds, rules: MatchRules): Re
     reasons.push({ topic: "amount", status: "unsure", text: "The yardage chart has no amounts for the selected sizes." });
     return reasons;
   }
-  reasons.push(compareNeeds(fabric.yardage, list, rules.fabricAmount, selected !== null));
+  reasons.push(compareNeeds(fabric.yardage, list, tolerances.amount, selected !== null));
   return reasons;
 }
 
@@ -315,7 +347,9 @@ function entryAmount(e: YardageEntry): Amount {
 }
 
 /** For the selected sizes: one need per row, the largest amount among them. */
-function selectedNeeds(rows: readonly YardageEntry[], selection: Selection, needs: PatternNeeds): Need[] | "no_sizes" {
+type ChartNeeds = Pick<PatternNeeds, "sizeOrder" | "views">;
+
+function selectedNeeds(rows: readonly YardageEntry[], selection: Selection, needs: ChartNeeds): Need[] | "no_sizes" {
   const order = [...needs.sizeOrder];
   const sizesOf = (e: YardageEntry) => groupSizes(e.size, order) ?? [e.size];
   const result = yardageFor(rows, selection, needs.views, order);
@@ -353,7 +387,7 @@ function largest(amounts: Amount[]): Amount {
 }
 
 /** With no size selected: every entry for the chosen views, each its own need. */
-function chartNeeds(rows: readonly YardageEntry[], needs: PatternNeeds): Need[] {
+function chartNeeds(rows: readonly YardageEntry[], needs: ChartNeeds): Need[] {
   const order = [...needs.sizeOrder];
   return rows
     .filter((e) => needs.views.length === 0 || !e.view || viewLabels(e.view).some((l) => needs.views.includes(l)))
@@ -365,7 +399,7 @@ function chartNeeds(rows: readonly YardageEntry[], needs: PatternNeeds): Need[] 
  * met, or none, is a possible match that says what it covers or how much
  * more is needed, in the pattern's unit.
  */
-function compareNeeds(have: Amount | null, list: Need[], tolerance: Tolerance, selected: boolean): Reason {
+export function compareNeeds(have: Amount | null, list: Need[], tolerance: Tolerance, selected: boolean): Reason {
   const sayHave = have ? (have.text ?? sayAmount(have)) : "";
   if (!have) {
     const range = rangeText(list);
