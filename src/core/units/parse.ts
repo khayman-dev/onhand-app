@@ -122,10 +122,10 @@ export type ChartAmount = {
   text: string;
 };
 
-// "84-88 cm", "84 – 88cm", "32 1/2-33 in". A hyphen inside "2-1/2" is a
-// whole number and fraction, so a range needs a fraction or whole number on
-// both sides of a dash that isn't followed by a fraction.
-const rangePattern = /^(.+?\d)\s*[-–—]\s*(\d[^/]*?)(?:\s*([A-Za-z"”″].*))?$/;
+// "84-88 cm", "84 – 88cm", "32 1/2-33 in", "29 1/2-30 1/2 in", "39-41½".
+// A hyphen inside "2-1/2" is a whole number and fraction, so the top of a
+// range can't start with a bare fraction such as "1/2"; it may end in one.
+const rangePattern = /^(.+?[\d½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])\s*[-–—]\s*(?!\d+\s*\/)(\d.*?)(?:\s*([A-Za-z"”″].*))?$/;
 
 /**
  * Reads a chart value: one amount, such as "36 in", or a range, such as
