@@ -74,3 +74,15 @@ export async function removePhoto(
 export function canRemovePhoto(photoCount: number, savedName: string | null): boolean {
   return photoCount > 1 || (savedName ?? "").trim() !== "";
 }
+
+/** A saved item's photos as files, in the order given, to read them again (CAP-12). */
+export async function downloadPhotos(supabase: SupabaseClient, storagePaths: readonly string[]): Promise<Blob[]> {
+  const storage = supabase.storage.from(BUCKET);
+  return Promise.all(
+    storagePaths.map(async (path) => {
+      const { data, error } = await storage.download(path);
+      if (error || !data) throw new Error("A photo couldn't be loaded. Check your connection and try again.");
+      return data;
+    }),
+  );
+}

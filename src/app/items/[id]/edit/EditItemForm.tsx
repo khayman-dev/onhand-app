@@ -20,8 +20,12 @@ import { ErrorText, Field, Select, TextArea, TextInput, labelClass } from "@/com
 import { Segmented } from "@/components/Segmented";
 import { discardPendingAudio } from "@/core/voice/pendingAudio";
 import { createClient } from "@/lib/supabase/client";
+import { ChooseValues } from "@/app/capture/ChooseValues";
+import type { PatternRead } from "@/core/capture/readPattern";
+import { chosenValue, combineReread, rereadSummary, type Reread, type RereadChoice } from "@/core/capture/rereadPattern";
 import { AttributeFields } from "./AttributeFields";
 import { ItemPhotos, type EditablePhoto } from "./ItemPhotos";
+import { RereadPattern } from "./RereadPattern";
 
 type Props = {
   itemId: string;
@@ -39,6 +43,8 @@ type Props = {
   initialLists: Lists;
   initialAttributes: AttributeForm;
   savedAttributes: Attributes;
+  /** A pattern, whose photos can be read again once one is added (CAP-12). */
+  readsPattern: boolean;
 };
 
 const precisions: { value: DatePrecision; label: string }[] = [
@@ -62,6 +68,7 @@ export function EditItemForm({
   initialLists,
   initialAttributes,
   savedAttributes,
+  readsPattern,
 }: Props) {
   const router = useRouter();
   const [form, setForm] = useState<ItemForm>(initial);
@@ -82,6 +89,29 @@ export function EditItemForm({
 
   const setAttribute = (key: string, value: FormValue) => setAttributes((a) => ({ ...a, [key]: value }));
 
+  // Reading the photos again, once a photo is added to a pattern (CAP-12).
+  const addedPhoto = photos.some((p) => !initialPhotos.some((i) => i.id === p.id));
+  const [reread, setReread] = useState<{ result: Reread; toCheck: string[] } | null>(null);
+  const [rereadChoices, setRereadChoices] = useState<Record<string, RereadChoice>>({});
+
+  function onReread(read: PatternRead) {
+    const result = combineReread(read, attributes, definitions, lists, savedAttributes, form.notes);
+    setAttributes(result.values);
+    setLists(result.lists);
+    if (result.notes) set("notes", result.notes);
+    // What's saved stays until the user picks the new read.
+    setRereadChoices(Object.fromEntries(result.conflicts.map((c) => [c.key, "saved" as const])));
+    // The read's flags are about the charts, so they're shown only when a chart is added.
+    setReread({ result, toCheck: result.addedCharts.length > 0 ? read.proposal.toCheck : [] });
+  }
+
+  function chooseReread(key: string, choice: RereadChoice) {
+    const conflict = reread?.result.conflicts.find((c) => c.key === key);
+    if (!conflict) return;
+    setRereadChoices((c) => ({ ...c, [key]: choice }));
+    setAttribute(key, chosenValue(conflict, choice));
+  }
+
   // Adds the user's own list value straight away (STASH-3), then offers it.
   async function addOwn(listKey: string, label: string): Promise<ListValue> {
     const added = await addOwnListValue(createClient(), listKey, label, collectionTypeId, lists[listKey] ?? []);
@@ -97,7 +127,9 @@ export function EditItemForm({
   async function onSave(event: FormEvent) {
     event.preventDefault();
     const attrs = validateAttributes(definitions, attributes, initialAttributes, lists);
-    const attributesAfter = attrs.ok ? mergeAttributes(savedAttributes, attrs.changes) : savedAttributes;
+    // Charts and lists a new read found that the pattern didn't have (CAP-12).
+    const added = reread?.result.added ?? {};
+    const attributesAfter = { ...(attrs.ok ? mergeAttributes(savedAttributes, attrs.changes) : savedAttributes), ...added };
     const result = validateItemForm(form, initial, {
       photoCount,
       hasDetails: Object.keys(attributesAfter).length > 0,
@@ -111,7 +143,7 @@ export function EditItemForm({
       return;
     }
     const update = { ...result.update };
-    if (Object.keys(attrs.changes).length > 0) update.attributes = mergeAttributes(savedAttributes, attrs.changes);
+    if (Object.keys(attrs.changes).length > 0 || Object.keys(added).length > 0) update.attributes = attributesAfter;
     setBusy("saving");
     try {
       await updateItem(createClient(), itemId, update);
@@ -141,6 +173,46 @@ export function EditItemForm({
   return (
     <form onSubmit={onSave} className="flex flex-1 flex-col gap-5" noValidate>
       <ItemPhotos itemId={itemId} savedName={savedName} photos={photos} onChange={setPhotos} />
+
+      {readsPattern && addedPhoto && (
+        <RereadPattern
+          // A new set of photos offers a new read.
+          key={photos.map((p) => p.id).join()}
+          storagePaths={[...photos].sort((a, b) => a.position - b.position).map((p) => p.storagePath)}
+          onRead={onReread}
+          disabled={busy !== null}
+        />
+      )}
+      {reread && (
+        <>
+          <p className="text-small" role="status">
+            {rereadSummary(reread.result, definitions)}
+          </p>
+          {reread.toCheck.length > 0 && (
+            <div className="rounded-xl border border-line p-4">
+              <h3 className="text-body font-medium">Needs checking</h3>
+              <ul className="mt-1 list-disc pl-5 text-small">
+                {reread.toCheck.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {reread.result.conflicts.length > 0 && (
+            <ChooseValues
+              conflicts={reread.result.conflicts.map((c) => ({ key: c.key, label: c.label, values: { saved: c.saved, read: c.read } }))}
+              sources={[
+                ["saved", "Saved"],
+                ["read", "New read"],
+              ]}
+              intro="What's saved and the new read"
+              choices={rereadChoices}
+              onChoose={chooseReread}
+              disabled={busy !== null}
+            />
+          )}
+        </>
+      )}
 
       <Field label="Name or description" htmlFor="name" error={errors.name}>
         <TextInput

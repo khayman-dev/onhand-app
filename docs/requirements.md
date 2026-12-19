@@ -23,6 +23,7 @@
 - Changed CAP-7 (2026-11-29): when pattern photos can't be read, the app asks the user to retake them, with tips. Charts aren't typed in by hand (product owner).
 - Added CAP-11 and moved CAP-5 into the plan before M4 (2026-12-07, product owner, decision 0018): the app reads a pattern's website, including its linked size and fabric chart PDFs, and can propose the website from a photo of the pattern. Many PDF patterns have no sleeve with charts.
 - Moved adding a pattern from a pasted link to Later (2026-12-13, product owner, decision 0019). The website read stays, reached from a photo through CAP-11, so CAP-5 keeps its priority for links the app proposes and the user confirms.
+- Added CAP-12 (2026-12-19, product owner, decision 0023): read a saved pattern's photos again after adding a photo. What's saved comes first.
 - Pattern charts with two size ranges that share sizes, such as 00-16 and 12-30, or B cup and D cup ranges, keep each entry's range label, from photos and websites. Charts with one range have no label (Section 6, 2026-12-07, product owner).
 - Size rules (Section 7B, 2026-12-13, product owner): tops, coats, jackets, and dresses are picked mainly by bust, and pants, skirts, and shorts by full hip. Dresses also use hip. Waist is adjusted in fitting, so it's a fitting note and never picks the size. High bust counts only when the pattern's chart lists it. Changed the skirt example in Section 8 to match.
 - Match rules (Section 7B, 2026-12-15, product owner): a possible match needs at least one thing that fits, such as the fabric type, fiber, construction, weight, or stretch. A fabric with only blanks, or advice that can't be checked, is "not enough details to tell" and is listed apart, closed. Lining, underlining, and interlining suggestions are left out of matching the main fabric for now; matching linings is planned for later.
@@ -362,6 +363,7 @@ Pattern attributes are core. The charts and recommendations are stored with or w
 | CAP-9 | In bulk capture for patterns, the app shall let the user take the front and back of each sleeve as one item. | Later |
 | CAP-10 | The app shall read bulk-captured sleeve photos in the background and hold the proposed values in a review list. The user can review them later, and the photos stay saved until then. | Later |
 | CAP-11 | From a photo of a pattern, the app shall propose the pattern's website from its brand, name, and number. The user confirms the link before the app reads it, following CAP-5. | P2 |
+| CAP-12 | When a photo is added to a saved pattern, the app shall offer to read its photos again. Saved details stay, blank ones are filled in from the read, and details the read gives differently are shown side by side for the user to choose. Charts and lists the pattern doesn't have yet are added, marked not checked yet, for the spot check; saved charts stay as they are. Nothing changes until the user saves. | P2 |
 
 ### Voice entry
 
