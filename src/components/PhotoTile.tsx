@@ -46,7 +46,7 @@ export function RemovePhotoButton({ className, ...rest }: Omit<ComponentProps<"b
   return (
     <button
       type="button"
-      className={join("absolute top-0 right-0 flex h-tap w-tap items-center justify-center", className)}
+      className={join("absolute top-0 right-0 flex h-tap w-tap items-center justify-center disabled:opacity-40", className)}
       {...rest}
     >
       <span

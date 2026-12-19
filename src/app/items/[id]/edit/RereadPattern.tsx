@@ -20,15 +20,21 @@ import { createClient } from "@/lib/supabase/client";
 export function RereadPattern({
   storagePaths,
   onRead,
+  onReading,
   disabled,
 }: {
   /** The pattern's photos, in order. */
   storagePaths: string[];
   onRead: (read: PatternRead) => void;
+  /** Whether a read is running, which Save waits for. */
+  onReading: (reading: boolean) => void;
   disabled: boolean;
 }) {
   const [reading, setReading] = useState(false);
   const [failure, setFailure] = useState<{ unreadable: boolean; message: string } | null>(null);
+  useEffect(() => onReading(reading), [reading, onReading]);
+  // Save isn't held back if this leaves the screen mid-read, such as when a photo is removed.
+  useEffect(() => () => onReading(false), [onReading]);
   const tooMany = storagePaths.length > maxSleevePhotos;
 
   // Keeps the screen on while reading, as on Add an item.
