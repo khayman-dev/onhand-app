@@ -26,6 +26,7 @@ The product owner uses every feature on the live app (`stash-live`) with her rea
 
 - [ ] An item's page: details, photos, what you said, and its status.
 - [ ] Edit an item's details, add and remove photos, and change its status.
+- [ ] Add a photo to a saved pattern and read it again: blank details are filled in, differences are yours to choose, and new charts are spot-checked on the pattern's page (CAP-12).
 - [ ] A pattern's charts: view them and correct an entry.
 - [ ] Delete a test item.
 - [ ] Stash search: words such as "blue cotton", the item type buttons, and the filters for status, location, date acquired, and details such as fiber.

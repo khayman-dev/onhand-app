@@ -113,6 +113,7 @@ async function Editor({ params }: { params: PageProps<"/items/[id]/edit">["param
         initialLists={lists}
         initialAttributes={attributeForm}
         savedAttributes={item.attributes}
+        readsPattern={type.key === "pattern"}
       />
     </>
   );
