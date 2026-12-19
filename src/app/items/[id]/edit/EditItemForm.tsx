@@ -92,6 +92,8 @@ export function EditItemForm({
   // Reading the photos again, once a photo is added to a pattern (CAP-12).
   const addedPhoto = photos.some((p) => !initialPhotos.some((i) => i.id === p.id));
   const [reread, setReread] = useState<{ result: Reread; toCheck: string[] } | null>(null);
+  // Save waits for a read that's running, so the read isn't lost (CAP-12).
+  const [rereading, setRereading] = useState(false);
   const [rereadChoices, setRereadChoices] = useState<Record<string, RereadChoice>>({});
 
   function onReread(read: PatternRead) {
@@ -126,6 +128,8 @@ export function EditItemForm({
 
   async function onSave(event: FormEvent) {
     event.preventDefault();
+    // Return in a field submits the form even with Save greyed out.
+    if (rereading) return;
     const attrs = validateAttributes(definitions, attributes, initialAttributes, lists);
     // Charts and lists a new read found that the pattern didn't have (CAP-12).
     const added = reread?.result.added ?? {};
@@ -180,6 +184,7 @@ export function EditItemForm({
           key={photos.map((p) => p.id).join()}
           storagePaths={[...photos].sort((a, b) => a.position - b.position).map((p) => p.storagePath)}
           onRead={onReread}
+          onReading={setRereading}
           disabled={busy !== null}
         />
       )}
@@ -346,8 +351,8 @@ export function EditItemForm({
           <ButtonLink href={`/items/${itemId}`} variant="secondary" size="large">
             Cancel
           </ButtonLink>
-          <Button type="submit" size="large" className="flex-1" disabled={busy !== null}>
-            {busy === "saving" ? "Saving…" : "Save"}
+          <Button type="submit" size="large" className="flex-1" disabled={busy !== null || rereading}>
+            {busy === "saving" ? "Saving…" : rereading ? "Reading…" : "Save"}
           </Button>
         </ActionBar>
       )}
