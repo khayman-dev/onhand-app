@@ -14,6 +14,13 @@ describe("parseChartAmount (UNIT-1)", () => {
     expect(parseChartAmount("32 1/2-34 in")).toEqual({ amount: 34, amount_min: 32.5, unit: "in", text: "32 1/2-34 in" });
   });
 
+  it("reads a range with a fraction at the top end", () => {
+    expect(parseChartAmount("29 1/2-30 1/2 in")).toEqual({ amount: 30.5, amount_min: 29.5, unit: "in", text: "29 1/2-30 1/2 in" });
+    expect(parseChartAmount("39-41 1/2 in")).toEqual({ amount: 41.5, amount_min: 39, unit: "in", text: "39-41 1/2 in" });
+    expect(parseChartAmount("29½-30½ in")).toEqual({ amount: 30.5, amount_min: 29.5, unit: "in", text: "29½-30½ in" });
+    expect(parseChartAmount("26½-28")).toEqual({ amount: 28, amount_min: 26.5, unit: null, text: "26½-28" });
+  });
+
   it("refuses text that isn't an amount or range", () => {
     expect(parseChartAmount("about a yard")).toBeNull();
     expect(parseChartAmount("88-84 cm")).toBeNull();
