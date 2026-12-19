@@ -176,174 +176,179 @@ export function EditItemForm({
 
   return (
     <form onSubmit={onSave} className="flex flex-1 flex-col gap-5" noValidate>
-      <ItemPhotos itemId={itemId} savedName={savedName} photos={photos} onChange={setPhotos} />
+      {/* While the photos are read, the form is locked: photos, fields, and
+          buttons. The read fills in the form as it was when the read started,
+          so a change made meanwhile would be lost (CAP-12). */}
+      <fieldset disabled={rereading} className="contents">
+        <ItemPhotos itemId={itemId} savedName={savedName} photos={photos} onChange={setPhotos} />
 
-      {readsPattern && addedPhoto && (
-        <RereadPattern
-          // A new set of photos offers a new read.
-          key={photos.map((p) => p.id).join()}
-          storagePaths={[...photos].sort((a, b) => a.position - b.position).map((p) => p.storagePath)}
-          onRead={onReread}
-          onReading={setRereading}
-          disabled={busy !== null}
-        />
-      )}
-      {reread && (
-        <>
-          <p className="text-small" role="status">
-            {rereadSummary(reread.result, definitions)}
-          </p>
-          {reread.toCheck.length > 0 && (
-            <div className="rounded-xl border border-line p-4">
-              <h3 className="text-body font-medium">Needs checking</h3>
-              <ul className="mt-1 list-disc pl-5 text-small">
-                {reread.toCheck.map((t) => (
-                  <li key={t}>{t}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {reread.result.conflicts.length > 0 && (
-            <ChooseValues
-              conflicts={reread.result.conflicts.map((c) => ({ key: c.key, label: c.label, values: { saved: c.saved, read: c.read } }))}
-              sources={[
-                ["saved", "Saved"],
-                ["read", "New read"],
-              ]}
-              intro="What's saved and the new read"
-              choices={rereadChoices}
-              onChoose={chooseReread}
-              disabled={busy !== null}
-            />
-          )}
-        </>
-      )}
-
-      <Field label="Name or description" htmlFor="name" error={errors.name}>
-        <TextInput
-          id="name"
-          value={form.name}
-          onChange={(e) => set("name", e.target.value)}
-          // The title the item shows with no name, built from its details.
-          placeholder={itemTitle({ name: null, attributes: savedAttributes }, typeLabel, definitions, lists)}
-          autoComplete="off"
-        />
-      </Field>
-
-      {definitions.length > 0 && (
-        <section className="flex flex-col gap-5" aria-label={`${typeLabel} details`}>
-          <h2 className="-mb-2 text-section">{typeLabel} details</h2>
-          <AttributeFields
-            definitions={definitions}
-            lists={lists}
-            values={attributes}
-            errors={attributeErrors}
-            onChange={setAttribute}
-            onAddOwn={addOwn}
-          />
-        </section>
-      )}
-
-      <h2 className="-mb-2 text-section">Where and when</h2>
-
-      <Field label="Storage location" htmlFor="location">
-        <TextInput
-          id="location"
-          value={form.storageLocation}
-          onChange={(e) => set("storageLocation", e.target.value)}
-          list="locations"
-          placeholder="Such as blue bin in the closet"
-          autoComplete="off"
-        />
-        {/* Previous locations, offered for reuse (requirements Section 6). */}
-        <datalist id="locations">
-          {locations.map((l) => (
-            <option key={l} value={l} />
-          ))}
-        </datalist>
-      </Field>
-
-      <div className="flex flex-col gap-1.5">
-        <span className={labelClass}>Date acquired</span>
-        <Segmented
-          label="How much of the date you know"
-          options={precisions}
-          value={form.datePrecision}
-          onChange={(p) => setForm((f) => ({ ...f, datePrecision: p, dateValue: "" }))}
-        />
-        {form.datePrecision === "year" ? (
-          <TextInput
-            inputMode="numeric"
-            placeholder="Such as 2023"
-            maxLength={4}
-            value={form.dateValue}
-            onChange={(e) => set("dateValue", e.target.value.replace(/\D/g, ""))}
-            aria-label="Year acquired"
-          />
-        ) : (
-          <TextInput
-            // iPhone gives month and date boxes a built-in minimum width, which
-            // pushed this one past the screen edge. Reset it to fit the column.
-            className="min-w-0 appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
-            type={form.datePrecision === "month" ? "month" : "date"}
-            value={form.dateValue}
-            onChange={(e) => set("dateValue", e.target.value)}
-            aria-label={form.datePrecision === "month" ? "Month acquired" : "Date acquired"}
+        {readsPattern && addedPhoto && (
+          <RereadPattern
+            // A new set of photos offers a new read.
+            key={photos.map((p) => p.id).join()}
+            storagePaths={[...photos].sort((a, b) => a.position - b.position).map((p) => p.storagePath)}
+            onRead={onReread}
+            onReading={setRereading}
+            disabled={busy !== null}
           />
         )}
-        <ErrorText>{errors.dateValue}</ErrorText>
-      </div>
+        {reread && (
+          <>
+            <p className="text-small" role="status">
+              {rereadSummary(reread.result, definitions)}
+            </p>
+            {reread.toCheck.length > 0 && (
+              <div className="rounded-xl border border-line p-4">
+                <h3 className="text-body font-medium">Needs checking</h3>
+                <ul className="mt-1 list-disc pl-5 text-small">
+                  {reread.toCheck.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {reread.result.conflicts.length > 0 && (
+              <ChooseValues
+                conflicts={reread.result.conflicts.map((c) => ({ key: c.key, label: c.label, values: { saved: c.saved, read: c.read } }))}
+                sources={[
+                  ["saved", "Saved"],
+                  ["read", "New read"],
+                ]}
+                intro="What's saved and the new read"
+                choices={rereadChoices}
+                onChoose={chooseReread}
+                disabled={busy !== null}
+              />
+            )}
+          </>
+        )}
 
-      <Field label="Status" htmlFor="status" error={errors.status}>
-        <Select id="status" value={form.status} onChange={(e) => set("status", e.target.value)}>
-          {statusOptions.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
-
-      {isConsumable && (
-        <Field label="Remaining amount" htmlFor="remaining" error={errors.remaining}>
+        <Field label="Name or description" htmlFor="name" error={errors.name}>
           <TextInput
-            id="remaining"
-            value={form.remaining}
-            onChange={(e) => set("remaining", e.target.value)}
-            placeholder="Such as 2 1/2 yd or 1.5 m"
+            id="name"
+            value={form.name}
+            onChange={(e) => set("name", e.target.value)}
+            // The title the item shows with no name, built from its details.
+            placeholder={itemTitle({ name: null, attributes: savedAttributes }, typeLabel, definitions, lists)}
             autoComplete="off"
           />
         </Field>
-      )}
 
-      <Field label="Notes" htmlFor="notes">
-        <TextArea
-          id="notes"
-          value={form.notes}
-          onChange={(e) => set("notes", e.target.value)}
-          placeholder="Such as where it was bought, or a planned use"
-        />
-      </Field>
-
-      <ErrorText>{errors.form}</ErrorText>
-
-      <div className="border-t border-line-soft pt-4">
-        {confirmDelete ? (
-          <div ref={confirmRef} className="flex flex-col gap-3">
-            <p className="text-small">Delete this {typeLabel.toLowerCase()} and its photos for good? This can&rsquo;t be undone.</p>
-            <Button variant="danger" fullWidth onClick={onDelete} disabled={busy !== null}>
-              {busy === "deleting" ? "Deleting…" : "Delete for good"}
-            </Button>
-            <Button variant="secondary" fullWidth onClick={() => setConfirmDelete(false)} disabled={busy !== null}>
-              Keep it
-            </Button>
-          </div>
-        ) : (
-          <Button variant="quietDanger" fullWidth onClick={() => setConfirmDelete(true)}>
-            Delete this item
-          </Button>
+        {definitions.length > 0 && (
+          <section className="flex flex-col gap-5" aria-label={`${typeLabel} details`}>
+            <h2 className="-mb-2 text-section">{typeLabel} details</h2>
+            <AttributeFields
+              definitions={definitions}
+              lists={lists}
+              values={attributes}
+              errors={attributeErrors}
+              onChange={setAttribute}
+              onAddOwn={addOwn}
+            />
+          </section>
         )}
-      </div>
+
+        <h2 className="-mb-2 text-section">Where and when</h2>
+
+        <Field label="Storage location" htmlFor="location">
+          <TextInput
+            id="location"
+            value={form.storageLocation}
+            onChange={(e) => set("storageLocation", e.target.value)}
+            list="locations"
+            placeholder="Such as blue bin in the closet"
+            autoComplete="off"
+          />
+          {/* Previous locations, offered for reuse (requirements Section 6). */}
+          <datalist id="locations">
+            {locations.map((l) => (
+              <option key={l} value={l} />
+            ))}
+          </datalist>
+        </Field>
+
+        <div className="flex flex-col gap-1.5">
+          <span className={labelClass}>Date acquired</span>
+          <Segmented
+            label="How much of the date you know"
+            options={precisions}
+            value={form.datePrecision}
+            onChange={(p) => setForm((f) => ({ ...f, datePrecision: p, dateValue: "" }))}
+          />
+          {form.datePrecision === "year" ? (
+            <TextInput
+              inputMode="numeric"
+              placeholder="Such as 2023"
+              maxLength={4}
+              value={form.dateValue}
+              onChange={(e) => set("dateValue", e.target.value.replace(/\D/g, ""))}
+              aria-label="Year acquired"
+            />
+          ) : (
+            <TextInput
+              // iPhone gives month and date boxes a built-in minimum width, which
+              // pushed this one past the screen edge. Reset it to fit the column.
+              className="min-w-0 appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
+              type={form.datePrecision === "month" ? "month" : "date"}
+              value={form.dateValue}
+              onChange={(e) => set("dateValue", e.target.value)}
+              aria-label={form.datePrecision === "month" ? "Month acquired" : "Date acquired"}
+            />
+          )}
+          <ErrorText>{errors.dateValue}</ErrorText>
+        </div>
+
+        <Field label="Status" htmlFor="status" error={errors.status}>
+          <Select id="status" value={form.status} onChange={(e) => set("status", e.target.value)}>
+            {statusOptions.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        {isConsumable && (
+          <Field label="Remaining amount" htmlFor="remaining" error={errors.remaining}>
+            <TextInput
+              id="remaining"
+              value={form.remaining}
+              onChange={(e) => set("remaining", e.target.value)}
+              placeholder="Such as 2 1/2 yd or 1.5 m"
+              autoComplete="off"
+            />
+          </Field>
+        )}
+
+        <Field label="Notes" htmlFor="notes">
+          <TextArea
+            id="notes"
+            value={form.notes}
+            onChange={(e) => set("notes", e.target.value)}
+            placeholder="Such as where it was bought, or a planned use"
+          />
+        </Field>
+
+        <ErrorText>{errors.form}</ErrorText>
+
+        <div className="border-t border-line-soft pt-4">
+          {confirmDelete ? (
+            <div ref={confirmRef} className="flex flex-col gap-3">
+              <p className="text-small">Delete this {typeLabel.toLowerCase()} and its photos for good? This can&rsquo;t be undone.</p>
+              <Button variant="danger" fullWidth onClick={onDelete} disabled={busy !== null}>
+                {busy === "deleting" ? "Deleting…" : "Delete for good"}
+              </Button>
+              <Button variant="secondary" fullWidth onClick={() => setConfirmDelete(false)} disabled={busy !== null}>
+                Keep it
+              </Button>
+            </div>
+          ) : (
+            <Button variant="quietDanger" fullWidth onClick={() => setConfirmDelete(true)}>
+              Delete this item
+            </Button>
+          )}
+        </div>
+      </fieldset>
       {/* Save stays on screen while the form scrolls, in thumb reach (MOB-3). */}
       {/* While the delete question is open, it's the only choice on screen. */}
       {!confirmDelete && (
